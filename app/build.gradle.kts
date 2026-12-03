@@ -53,6 +53,12 @@ android {
         // Universal APK: semua ABI (auto-included by default)
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/INDEX.LIST"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/LICENSE"
+            excludes += "/META-INF/LICENSE.txt"
+            excludes += "/META-INF/NOTICE"
+            excludes += "/META-INF/NOTICE.txt"
         }
     }
 
@@ -72,5 +78,6 @@ dependencies {
 
     implementation("com.google.android.gms:play-services-auth:21.6.0")
     implementation("com.google.api-client:google-api-client-android:2.8.0")
+    implementation("com.google.http-client:google-http-client-android:1.47.0")
     implementation("com.google.apis:google-api-services-sheets:v4-rev20250603-2.0.0")
 }

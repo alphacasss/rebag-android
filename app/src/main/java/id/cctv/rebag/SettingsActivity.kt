@@ -3,6 +3,7 @@ package id.cctv.rebag
 import android.app.AlertDialog
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -25,10 +26,14 @@ class SettingsActivity : Activity() {
     private lateinit var autoCheck: CheckBox
     private lateinit var etSheetBaru: EditText
     private lateinit var sheetSpn: Spinner
+    private lateinit var sheetsManager: SheetsManager
+    private var namaTertunda: String? = null
+    private val reqLogin = 991
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "Pengaturan"
+        sheetsManager = SheetsManager(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -76,6 +81,13 @@ class SettingsActivity : Activity() {
 
         // --- MANAJEMEN SHEET ---
         val cardSheet = Ui.card(this).apply { addView(Ui.title(context, "MANAJEMEN SHEET")) }
+        cardSheet.addView(Ui.button(this, "Login Google", false) {
+            startActivityForResult(sheetsManager.intentLogin(), reqLogin)
+        })
+        val emailAkun = sheetsManager.akunMasuk()?.email
+        cardSheet.addView(Ui.hint(this,
+            if (emailAkun.isNullOrBlank()) "Belum login Google. Login hanya diperlukan untuk membuat sheet baru."
+            else "Login sebagai $emailAkun"))
         cardSheet.addView(Ui.label(this, "Sheet aktif (tab Google Sheet yang dipakai aplikasi)"))
         val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
             .split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -158,16 +170,54 @@ class SettingsActivity : Activity() {
 
     private fun buatSheetBaru() {
         val nama = etSheetBaru.text.toString().trim()
-        if (nama.isEmpty()) {
-            Toast.makeText(this, "Nama sheet tidak boleh kosong.", Toast.LENGTH_SHORT).show()
+        val galat = SheetNameValidator.validasi(nama)
+        if (galat != null) {
+            Toast.makeText(this, galat, Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(this)
             .setTitle("Buat sheet")
             .setMessage("Buat tab '$nama' di Google Sheet?")
-            .setPositiveButton("Buat") { _, _ -> buatSheet(nama) }
+            .setPositiveButton("Buat") { _, _ ->
+                if (sheetsManager.akunMasuk() == null) {
+                    namaTertunda = nama
+                    startActivityForResult(sheetsManager.intentLogin(), reqLogin)
+                } else {
+                    buatSheetLewatApi(nama)
+                }
+            }
             .setNegativeButton("Batal", null)
             .show()
+    }
+
+    private fun buatSheetLewatApi(nama: String) {
+        sheetsManager.buatSheet(nama) { berhasil, pesan ->
+            if (berhasil) {
+                val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+                    .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                if (!SheetNameValidator.sudahAda(nama, daftar)) daftar.add(0, nama)
+                prefs.edit()
+                    .putString("sheetName", nama)
+                    .putString("sheetNames", daftar.joinToString(","))
+                    .apply()
+                pilihSheetList(daftar)
+                Toast.makeText(this@SettingsActivity, "Sheet '$nama' dibuat.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@SettingsActivity, pesan, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != reqLogin) return
+        if (resultCode == RESULT_OK) {
+            val nama = namaTertunda
+            namaTertunda = null
+            if (!nama.isNullOrBlank()) buatSheetLewatApi(nama)
+        } else {
+            Toast.makeText(this, "Login Google gagal.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun buatSheet(nama: String) {
