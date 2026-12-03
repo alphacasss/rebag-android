@@ -40,6 +40,14 @@ Cara mengaktifkan:
 4. Di aplikasi, buka Pengaturan → tekan "Cek Update". Akan muncul dialog
    unduh & pasang. Izinkan "Install unknown apps" jika diminta.
 
+PENTING:
+ - Upload APK sebagai file binary mentah (drag-and-drop / gh release upload /
+   curl --data-binary). Jangan pakai curl -F, karena aset akan tersimpan sebagai
+   multipart/form-data dan Android menolaknya ("Failed to parse APK file").
+ - Jangan ganti kunci tanda tangan. Rilis memakai debug key yang sama dengan
+   aplikasi yang terpasang; kunci beda membuat update gagal
+   (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
+
 Kolom "URL Update" di Pengaturan bisa diisi manual kalau manifest update
 tidak memakai Web App yang sama. Kosongkan untuk memakai URL Web App + ?update=1.
 

@@ -3,13 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-import java.io.FileInputStream
-import java.util.Properties
-
-val keystorePropsFile = rootProject.file("keystore.properties")
-val keystoreProps = Properties()
-keystoreProps.load(FileInputStream(keystorePropsFile))
-
 android {
     namespace = "id.cctv.rebag"
     compileSdk = 36
@@ -24,18 +17,26 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    // OTA hanya bisa mengganti aplikasi yang ditandatangani dengan kunci yang SAMA.
+    // Aplikasi yang terpasang memakai debug key; memakai kunci lain menyebabkan
+    // INSTALL_FAILED_UPDATE_INCOMPATIBLE. Jadi release memakai debug key yang sama.
+    val otaKeystore = rootProject.file(
+        System.getProperty("user.home") + "/.android/debug.keystore"
+    )
+
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file(keystoreProps.getProperty("storeFile") ?: "keystore/release.keystore")
-            storePassword = keystoreProps.getProperty("storePassword") ?: ""
-            keyAlias = keystoreProps.getProperty("keyAlias") ?: "release"
-            keyPassword = keystoreProps.getProperty("keyPassword") ?: ""
+            storeFile = otaKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
         }
     }
 
@@ -49,7 +50,7 @@ android {
     }
 
     packaging {
-        // Universal APK: semua ABI (auto-inclued by default)
+        // Universal APK: semua ABI (auto-included by default)
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -67,4 +68,5 @@ android {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.core:core-ktx:1.13.1")
+    testImplementation("junit:junit:4.13.2")
 }

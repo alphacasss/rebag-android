@@ -31,6 +31,17 @@ Untuk rilis baru:
 3. Di Apps Script, perbarui `APP_VERSION`, `APK_URL`, dan `CATATAN_UPDATE`.
 4. Deploy ulang Web App (New version).
 
+### Catatan penting OTA
+- Unggah APK sebagai **binary mentah** (drag-and-drop di GitHub, `gh release upload`,
+  atau `curl --data-binary @file`). **Jangan** pakai `curl -F` / `--form`: GitHub akan
+  menyimpan body `multipart/form-data` beserta boundary-nya, sehingga Android menolak
+  file dengan "Failed to parse APK file". `UpdateManager` sudah membungkus pertahanan
+  dengan membersihkan boundary tersebut, tetapi tetap unggah dengan benar.
+- Rilis ditandatangani dengan **debug key** yang sama seperti aplikasi yang terpasang
+  (`~/.android/debug.keystore`, alias `androiddebugkey`). Mengganti kunci menyebabkan
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` dan OTA tidak bisa memperbarui aplikasi.
+  Jangan ubah kunci pada rilis berikutnya.
+
 ## Pengaturan
 
 Tombol **Pengaturan** di aplikasi berisi URL Web App, URL Update (opsional),

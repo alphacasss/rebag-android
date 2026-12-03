@@ -121,13 +121,30 @@ class UpdateManager(private val activity: Activity) {
         }
         Thread {
             try {
+                val mentah = File(activity.externalCacheDir, "rebag-update.apk.part")
                 val file = File(activity.externalCacheDir, "rebag-update.apk")
                 val conn = URL(url).openConnection() as java.net.HttpURLConnection
                 conn.connectTimeout = 20000
                 conn.readTimeout = 60000
                 conn.inputStream.use { input ->
-                    file.outputStream().use { output -> input.copyTo(output) }
+                    mentah.outputStream().use { output -> input.copyTo(output) }
                 }
+
+                // Aset rilis bisa tersimpan sebagai body multipart; buang
+                // boundary/header-nya sebelum diserahkan ke installer Android.
+                val bersih = ApkDownloadHelper.bersihkan(mentah.readBytes())
+                mentah.delete()
+                if (bersih == null) {
+                    activity.runOnUiThread {
+                        Toast.makeText(
+                            activity,
+                            "File unduhan bukan APK yang valid. Periksa aset rilis.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    return@Thread
+                }
+                file.writeBytes(bersih)
                 activity.runOnUiThread { pasang(file) }
             } catch (e: Exception) {
                 activity.runOnUiThread {
