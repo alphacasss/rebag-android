@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rebag Harian</string>
+
+    <string name="judul_form">Input Hasil Rebag Harian</string>
+    <string name="tanggal">Tanggal</string>
+    <string name="jumlah_koli">Jumlah Koli per Hari</string>
+    <string name="lokasi_tumpukan">Lokasi Tumpukan</string>
+    <string name="total_brg">Total Hasil Rebag</string>
+    <string name="kuantum">Kuantum</string>
+    <string name="simpan_kirim">Simpan &amp; Kirim</string>
+    <string name="tarik_data">Tarik Data</string>
+    <string name="form_kosong">Isi tanggal, koli, lokasi, total, dan kuantum.</string>
+    <string name="url_tidak_diisi">URL Web App belum diisi di Pengaturan.</string>
+    <string name="simpan_selesai">Data terkirim.</string>
+    <string name="simpan_gagal">Gagal mengirim data.</string>
+    <string name="data_diterima">Data diterima:</string>
+    <string name="tarik_gagal">Gagal menarik data.</string>
+
+    <string-array name="lokasi_tumpukan">
+        <item>A01.1.1</item>
+        <item>A02.1.1</item>
+        <item>A03.1.1</item>
+        <item>A04.1.1</item>
+        <item>B01.1.1</item>
+        <item>B02.1.1</item>
+        <item>B03.1.1</item>
+        <item>B04.1.1</item>
+        <item>C01.1.1</item>
+        <item>C02.1.1</item>
+        <item>C03.1.1</item>
+        <item>C04.1.1</item>
+        <item>D01.1.1</item>
+        <item>D02.1.1</item>
+        <item>D03.1.1</item>
+        <item>D04.1.1</item>
+    </string-array>
+
+    <string name="judul_pengaturan">Pengaturan</string>
+    <string name="url_web_app">URL Web App</string>
+    <string name="url_update">URL Update (opsional)</string>
+    <string name="cek_update_otomasi">Cek update otomatis saat dibuka</string>
+    <string name="simpan_pengaturan">Simpan Pengaturan</string>
+    <string name="pengaturan_sudah_disimpan">Pengaturan sudah disimpan.</string>
+</resources>

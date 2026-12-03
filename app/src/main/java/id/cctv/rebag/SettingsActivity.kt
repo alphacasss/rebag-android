@@ -1,15 +1,21 @@
 package id.cctv.rebag
 
+import android.app.AlertDialog
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 class SettingsActivity : Activity() {
 
@@ -17,6 +23,8 @@ class SettingsActivity : Activity() {
     private lateinit var urlEdit: EditText
     private lateinit var updateEdit: EditText
     private lateinit var autoCheck: CheckBox
+    private lateinit var etSheetBaru: EditText
+    private lateinit var sheetSpn: Spinner
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +74,36 @@ class SettingsActivity : Activity() {
         card.addView(autoCheck)
         root.addView(card)
 
+        // --- MANAJEMEN SHEET ---
+        val cardSheet = Ui.card(this).apply { addView(Ui.title(context, "MANAJEMEN SHEET")) }
+        cardSheet.addView(Ui.label(this, "Sheet aktif (tab Google Sheet yang dipakai aplikasi)"))
+        val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+            .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        sheetSpn = Spinner(this).apply {
+            setPrompt("Pilih sheet")
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { height = dp(this@SettingsActivity, 48f) }
+        }
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, daftar.toTypedArray())
+        adapter.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line)
+        sheetSpn.adapter = adapter
+        sheetSpn.setSelection(daftar.indexOf(prefs.getString("sheetName", "REBAG HARIAN") ?: "REBAG HARIAN").coerceAtLeast(0))
+        cardSheet.addView(sheetSpn)
+        cardSheet.addView(Ui.label(this, "Nama sheet baru"))
+        etSheetBaru = EditText(this).apply {
+            setText(prefs.getString("sheetName", "REBAG HARIAN") ?: "REBAG HARIAN")
+            setSingleLine(true)
+            textSize = 14f
+        }
+        cardSheet.addView(etSheetBaru)
+        cardSheet.addView(Ui.button(this, "Simpan Sheet Aktif", false) {
+            simpanSheetAktif(sheetSpn.selectedItem.toString())
+        })
+        cardSheet.addView(Ui.button(this, "Buat Sheet Baru", false) { buatSheetBaru() })
+        cardSheet.addView(Ui.button(this, "Sync Sheet List", false) { syncSheetList() })
+        cardSheet.addView(Ui.hint(this, "Baca nama sheet dari spreadsheet."))
+        root.addView(cardSheet)
+
         val info = Ui.card(this).apply {
             addView(Ui.title(context, "VERSI APLIKASI"))
             addView(TextView(context).apply {
@@ -101,7 +139,137 @@ class SettingsActivity : Activity() {
             .putString("url", url)
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
+            .putString("sheetName", etSheetBaru.text.toString().trim().ifEmpty { null })
             .apply()
         Toast.makeText(this, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun simpanSheetAktif(nama: String) {
+        prefs.edit()
+            .putString("sheetName", nama)
+            .apply()
+        val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+            .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        if (!daftar.contains(nama)) daftar.add(0, nama)
+        prefs.edit().putString("sheetNames", daftar.joinToString(",")).apply()
+        Toast.makeText(this, R.string.simpan_selesai, Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private fun buatSheetBaru() {
+        val nama = etSheetBaru.text.toString().trim()
+        if (nama.isEmpty()) {
+            Toast.makeText(this, "Nama sheet tidak boleh kosong.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Buat sheet")
+            .setMessage("Buat tab '$nama' di Google Sheet?")
+            .setPositiveButton("Buat") { _, _ -> buatSheet(nama) }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun buatSheet(nama: String) {
+        val url = urlEdit.text.toString().trim()
+            .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
+        if (url.isEmpty() || !url.startsWith("https://")) {
+            Toast.makeText(this, "Isi URL Web App dulu di Pengaturan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Thread {
+            try {
+                val body = JSONObject().apply {
+                    put("token", "bebas")
+                    put("sheet", nama)
+                    put("action", "buat")
+                    put("rows", org.json.JSONArray())
+                }
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toString().toByteArray(charset("UTF-8"))) }
+                val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                runOnUiThread {
+                    if (resp.optBoolean("ok")) {
+                        val editor = prefs.edit()
+                        val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+                            .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                        if (!daftar.contains(nama)) daftar.add(0, nama)
+                        editor.putString("sheetNames", daftar.joinToString(","))
+                        editor.putString("sheetName", nama)
+                        editor.apply()
+                        pilihSheetList(daftar)
+                        Toast.makeText(this@SettingsActivity, R.string.simpan_selesai, Toast.LENGTH_SHORT).show()
+                        finish()
+                    } else {
+                        Toast.makeText(this@SettingsActivity, "Gagal: ${resp.optString("error")}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@SettingsActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun syncSheetList() {
+        val url = urlEdit.text.toString().trim()
+            .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
+        if (url.isEmpty() || !url.startsWith("https://")) {
+            Toast.makeText(this, "Isi URL Web App dulu di Pengaturan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Thread {
+            try {
+                val body = JSONObject().apply {
+                    put("token", "bebas")
+                    put("action", "daftar")
+                    put("rows", org.json.JSONArray())
+                }
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toString().toByteArray(charset("UTF-8"))) }
+                val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                runOnUiThread {
+                    if (resp.optBoolean("ok")) {
+                        val sheets = resp.optString("sheets", "")
+                        val daftar = sheets.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                        val editor = prefs.edit()
+                        editor.putString("sheetNames", daftar.joinToString(","))
+                        val current = prefs.getString("sheetName", "")?.trim()
+                        if (daftar.isNotEmpty() && (current.isNullOrEmpty() || !daftar.contains(current))) {
+                            editor.putString("sheetName", daftar[0])
+                        }
+                        editor.apply()
+                        pilihSheetList(daftar)
+                        Toast.makeText(this@SettingsActivity, "Sheet terdeteksi: ${daftar.size} | ${daftar.joinToString(", ")}", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@SettingsActivity, "Gagal: ${resp.optString("error")}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@SettingsActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun pilihSheetList(daftar: List<String>) {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, daftar.toTypedArray())
+        adapter.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line)
+        sheetSpn.adapter = adapter
+        val selected = prefs.getString("sheetName", "")?.trim()
+        val idx = if (selected != null && selected.isNotEmpty()) daftar.indexOf(selected) else -1
+        sheetSpn.setSelection(if (idx >= 0) idx else 0)
     }
 }

@@ -27,6 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class MainActivity : Activity() {
 
@@ -56,6 +57,57 @@ class MainActivity : Activity() {
 
         fun rapih(n: Double): String =
             String.format(Locale.US, "%,.0f", n).replace(",", ".")
+
+        private fun normalisasiTanggal(teks: String?): String {
+            val t = teks?.trim() ?: return ""
+            if (t.isEmpty()) return t
+
+            // 1. Format JavaScript Date: "Mon Jan 12 2026 16:00:00 GMT+0800 (Waktu Standar Singapura)"
+            val js = Regex("""^[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{4}\s+\d{2}:\d{2}:\d{2}\s+GMT[+-]\d{4}.*""")
+            if (js.matches(t)) {
+                try {
+                    val sdf = SimpleDateFormat("EEE MMM d yyyy HH:mm:ss z", Locale.ENGLISH)
+                    sdf.timeZone = TimeZone.getTimeZone("GMT")
+                    val d = sdf.parse(t)
+                    return SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(d)
+                } catch (_: Exception) {}
+            }
+
+            // 2. ISO: yyyy-MM-dd
+            val iso = Regex("""^\d{4}-\d{2}-\d{2}$""")
+            if (iso.matches(t)) {
+                val p = t.split("-")
+                return "%02d-%02d-%04d".format(p[2].toInt(), p[1].toInt(), p[0].toInt())
+            }
+
+            // 3. dd/MM/yyyy (format Indonesia: hari/bulan/tahun)
+            val slash = Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})$""")
+            if (slash.matches(t)) {
+                val d = slash.find(t)?.groupValues?.get(1)?.toInt() ?: 0
+                val m = slash.find(t)?.groupValues?.get(2)?.toInt() ?: 0
+                val y = slash.find(t)?.groupValues?.get(3)?.toInt() ?: 0
+                return "%02d-%02d-%04d".format(d, m, y)
+            }
+
+            // 4. Teks bahasa Indonesia: "1 Desember 2026", "Desember 2026", "1 Des 2026"
+            val indo = Regex("""^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$""")
+            if (indo.matches(t)) {
+                val d = indo.find(t)?.groupValues?.get(1)?.toInt() ?: 0
+                val bulan = indo.find(t)?.groupValues?.get(2)?.lowercase(Locale.ROOT) ?: ""
+                val y = indo.find(t)?.groupValues?.get(3)?.toInt() ?: 0
+                val idx = listOf("januari", "februari", "maret", "april", "mei", "juni",
+                    "juli", "agustus", "september", "oktober", "november", "desember").indexOf(bulan)
+                if (idx >= 0) {
+                    return "%02d-%02d-%04d".format(d, idx + 1, y)
+                }
+            }
+
+            // 5. Sudah format dd-MM-yyyy, biarkan saja
+            if (Regex("""^\d{2}-\d{2}-\d{4}$""").matches(t)) return t
+
+            return t
+        }
+
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -328,7 +380,16 @@ class MainActivity : Activity() {
                     b.optString(6).trim().isEmpty()
                 ) continue
                 if (jumlahSama(rows, b) <= jumlahSamaSebelum(data, i, b)) {
-                    rows.put(b)
+                    val bNormal = JSONArray().apply {
+                        put(b.optString(0))
+                        put(normalisasiTanggal(b.optString(1)))
+                        put(b.optString(2))
+                        put(b.optString(3))
+                        put(b.optString(4))
+                        put(b.optString(5))
+                        put(b.optString(6))
+                    }
+                    rows.put(bNormal)
                     baru++
                 }
             }
@@ -398,7 +459,7 @@ class MainActivity : Activity() {
             )
         }
         info.addView(TextView(this).apply {
-            text = "${b.optString(0)}. ${b.optString(1)} • ${b.optString(6)}"
+            text = "${b.optString(0)}. ${normalisasiTanggal(b.optString(1))} • ${b.optString(6)}"
             textSize = 13f
             setTextColor(Ui.TEXT)
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -561,7 +622,7 @@ class MainActivity : Activity() {
             try {
                 val body = JSONObject().apply {
                     put("token", "bebas")
-                    put("sheet", "REBAG HARIAN")
+                    put("sheet", prefs.getString("sheetName", "REBAG HARIAN"))
                     put("action", action)
                     put("rows", data)
                     extra?.let { e ->
