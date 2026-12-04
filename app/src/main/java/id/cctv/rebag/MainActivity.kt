@@ -192,9 +192,10 @@ class MainActivity : Activity() {
         val ringkas = Ui.card(this)
         ringkas.addView(Ui.title(this, "RINGKASAN"))
         val barisStat = Ui.row(this)
-        val s1 = statCard("TOTAL REBAG")
-        val s2 = statCard("KUANTUM")
-        val s3 = statCard("KOLI HARI INI")
+        val sempit = resources.configuration.screenWidthDp < 340
+        val s1 = statCard(if (sempit) "TOTAL" else "TOTAL REBAG")
+        val s2 = statCard(if (sempit) "KG" else "KUANTUM")
+        val s3 = statCard(if (sempit) "KOLI" else "KOLI HARI INI")
         statTotal = s1.second
         statKuantum = s2.second
         statKoli = s3.second
@@ -294,14 +295,18 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = Ui.rounded(Ui.ACCENT_LIGHT, 12f)
-            setPadding(dp(this@MainActivity, 10f), dp(this@MainActivity, 10f),
-                dp(this@MainActivity, 10f), dp(this@MainActivity, 10f))
+            setPadding(dp(this@MainActivity, 8f), dp(this@MainActivity, 10f),
+                dp(this@MainActivity, 8f), dp(this@MainActivity, 10f))
             layoutParams = LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(context, 6f) }
         }
         box.addView(TextView(this).apply {
             text = label
-            textSize = 11f
+            textSize = 10f
+            isSingleLine = true
+            setAutoSizeTextTypeUniformWithConfiguration(
+                8, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
             setTextColor(Ui.MUTED)
         })
         val nilai = TextView(this).apply {
@@ -309,13 +314,19 @@ class MainActivity : Activity() {
             textSize = 18f
             setTextColor(Ui.SURFACE)
             setTypeface(null, android.graphics.Typeface.BOLD)
-            isSingleLine = true
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(
+                8, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
             gravity = android.view.Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
         val sorotan = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = Ui.rounded(Ui.ACCENT_DARK, 10f)
-            setPadding(dp(context, 10f), dp(context, 6f), dp(context, 10f), dp(context, 6f))
+            setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(context, 6f) }
