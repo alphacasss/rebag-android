@@ -1,9 +1,19 @@
 package id.cctv.rebag
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SheetRemovalHelperTest {
+
+    @Test fun hapusDitolakKalauSatuSheet() {
+        assertFalse(SheetsManager.bisaHapus("A", listOf("A")))
+    }
+
+    @Test fun hapusDiizinkanKalauAdaSheetLain() {
+        assertTrue(SheetsManager.bisaHapus("A", listOf("A", "B")))
+    }
 
     @Test fun satuSheetDitolak() {
         assertEquals(null, SheetsManager.sheetPengganti("REBAG HARIAN", listOf("REBAG HARIAN")))

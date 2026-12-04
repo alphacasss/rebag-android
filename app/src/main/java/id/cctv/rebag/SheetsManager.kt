@@ -24,6 +24,9 @@ class SheetsManager(private val activity: Activity) {
             return SheetNameValidator.sudahAda(nama, dariApi)
         }
 
+        fun bisaHapus(nama: String, daftar: List<String>): Boolean =
+            daftar.any { it != nama }
+
         fun sheetIdUntuk(nama: String, sheets: List<Pair<Int, String>>): Int? =
             sheets.firstOrNull { it.second == nama }?.first
 
@@ -121,6 +124,12 @@ class SheetsManager(private val activity: Activity) {
                     val judul = it.properties?.title ?: return@mapNotNull null
                     id to judul
                 } ?: emptyList()
+                if (!bisaHapus(nama, daftar.map { it.second })) {
+                    activity.runOnUiThread {
+                        selesai(false, "Tidak bisa menghapus satu-satunya sheet.")
+                    }
+                    return@Thread
+                }
                 val sheetId = sheetIdUntuk(nama, daftar)
                 if (sheetId == null) {
                     activity.runOnUiThread {

@@ -219,9 +219,13 @@ class SettingsActivity : Activity() {
             .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun konfirmasiHapusSheet() {
-        val nama = sheetSpn.selectedItem.toString()
+        val nama = sheetSpn.selectedItem as? String
+        if (nama.isNullOrBlank()) {
+            Toast.makeText(this, "Pilih sheet yang akan dihapus dulu.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val sisa = daftarSheetPrefs().filter { it != nama }
-        if (sisa.isEmpty()) {
+        if (!SheetsManager.bisaHapus(nama, daftarSheetPrefs())) {
             Toast.makeText(this, "Tidak bisa menghapus satu-satunya sheet.", Toast.LENGTH_SHORT).show()
             return
         }
@@ -244,13 +248,16 @@ class SettingsActivity : Activity() {
     private fun jalankanHapusSheet(nama: String, sisa: List<String>) {
         sheetsManager.hapusSheet(nama) { berhasil, pesan ->
             if (berhasil) {
-                val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
-                    ?: sisa.firstOrNull() ?: "REBAG HARIAN"
-                prefs.edit()
-                    .putString("sheetNames", sisa.joinToString(","))
-                    .putString("sheetName", pengganti)
-                    .apply()
-                pilihSheetList(sisa)
+                val sisaSekarang = daftarSheetPrefs().filter { it != nama }.ifEmpty { sisa }
+                val editor = prefs.edit().putString("sheetNames", sisaSekarang.joinToString(","))
+                if (nama == prefs.getString("sheetName", "REBAG HARIAN")) {
+                    val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
+                        ?: "REBAG HARIAN"
+                    editor.putString("sheetName", pengganti)
+                    etSheetBaru.setText(pengganti)
+                }
+                editor.apply()
+                pilihSheetList(sisaSekarang)
                 Toast.makeText(this@SettingsActivity, "Sheet '$nama' dihapus.", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this@SettingsActivity, pesan, Toast.LENGTH_LONG).show()
