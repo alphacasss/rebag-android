@@ -51,7 +51,7 @@ PENTING:
 Kolom "URL Update" di Pengaturan bisa diisi manual kalau manifest update
 tidak memakai Web App yang sama. Kosongkan untuk memakai URL Web App + ?update=1.
 
-Versi sekarang: 3.0 (versionCode 3).
+Versi sekarang: 12.0 (versionCode 12). Setiap rilis GitHub menaikkan versi.
 
 SINKRON:
 Windows dan Android memakai sheet + Web App yang sama. File Apps Script
