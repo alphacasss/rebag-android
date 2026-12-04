@@ -63,14 +63,21 @@ class MainActivity : Activity() {
             if (t.isEmpty()) return t
 
             // 1. Format JavaScript Date: "Mon Jan 12 2026 16:00:00 GMT+0800 (Waktu Standar Singapura)"
-            val js = Regex("""^[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{4}\s+\d{2}:\d{2}:\d{2}\s+GMT[+-]\d{4}.*""")
-            if (js.matches(t)) {
-                try {
-                    val sdf = SimpleDateFormat("EEE MMM d yyyy HH:mm:ss z", Locale.ENGLISH)
-                    sdf.timeZone = TimeZone.getTimeZone("GMT")
-                    val d = sdf.parse(t)
-                    return SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(d)
-                } catch (_: Exception) {}
+            //    Ambil nama bulan langsung (jangan pakai SimpleDateFormat+timezone,
+            //    karena itu menggeser tanggal Jan 12 menjadi 01-12).
+            val bulan = mapOf(
+                "Jan" to 1, "Feb" to 2, "Mar" to 3, "Apr" to 4, "Mei" to 5, "Jun" to 6,
+                "Jul" to 7, "Agu" to 8, "Sep" to 9, "Okt" to 10, "Nov" to 11, "Des" to 12,
+                "January" to 1, "February" to 2, "March" to 3, "April" to 4, "May" to 5,
+                "June" to 6, "July" to 7, "August" to 8, "September" to 9,
+                "October" to 10, "November" to 11, "December" to 12
+            )
+            val js = Regex("""^[A-Za-z]{3}\s+([A-Za-z]{3,9})\s+(\d{1,2})\s+(\d{4})""")
+            js.find(t)?.let { m ->
+                val b = bulan[m.groupValues[1]] ?: 0
+                if (b != 0) {
+                    return "%02d-%02d-%04d".format(m.groupValues[2].toInt(), b, m.groupValues[3].toInt())
+                }
             }
 
             // 2. ISO: yyyy-MM-dd
@@ -374,15 +381,6 @@ class MainActivity : Activity() {
             }
             val data = resp.optJSONArray("rows") ?: JSONArray()
 
-            // Buang baris dobol yang tersimpan sebelum perbaikan format tanggal.
-            val unik = JSONArray()
-            for (i in 0 until rows.length()) {
-                val l = rows.optJSONArray(i) ?: continue
-                if (jumlahSama(unik, l) == 0) unik.put(l)
-            }
-            while (rows.length() > 0) rows.remove(rows.length() - 1)
-            for (i in 0 until unik.length()) rows.put(unik.optJSONArray(i))
-
             var baru = 0
             for (i in 0 until data.length()) {
                 val b = data.optJSONArray(i) ?: continue
@@ -403,6 +401,17 @@ class MainActivity : Activity() {
                     baru++
                 }
             }
+            // Baris sheet yang baru ditarik menggantikan versi lokal yang basi,
+            // supaya penjumlahan koli tidak dobol.
+            val terakhir = LinkedHashMap<String, JSONArray>()
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                val kunci = b.optString(0).trim()
+                terakhir[kunci] = b
+            }
+            while (rows.length() > 0) rows.remove(rows.length() - 1)
+            terakhir.values.forEach { rows.put(it) }
+
             prefs.edit().putString("rows", rows.toString()).apply()
             refresh()
             hitung()
