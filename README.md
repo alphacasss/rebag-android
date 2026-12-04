@@ -18,18 +18,19 @@ Contoh versi 2.0: `RebagHarian-v3.0.apk`.
 
 ## Rilis & OTA
 
-Rilis APK terbaru ada di halaman Releases. Aplikasi mengecek update lewat
-Apps Script Web App dengan parameter `?update=1`, yang mengembalikan:
-
-```json
-{"ok": true, "versi": 2, "url": "https://github.com/alphacasss/rebag-android/releases/download/v2.0/app-debug.apk", "catatan": "..."}
-```
+Rilis APK terbaru ada di halaman GitHub Releases. Aplikasi mengecek update
+**langsung dari GitHub Releases API** (tag `vX.Y` dan aset `.apk`), sehingga
+rilis APK baru tidak perlu deploy ulang Apps Script.
 
 Untuk rilis baru:
 1. Naikkan `versionCode` dan `versionName` di `app/build.gradle.kts`.
-2. Build APK, lalu unggah sebagai aset Release di GitHub.
-3. Di Apps Script, perbarui `APP_VERSION`, `APK_URL`, dan `CATATAN_UPDATE`.
-4. Deploy ulang Web App (New version).
+2. Build APK, lalu buat Release GitHub `vX.Y` dan unggah APK sebagai aset.
+3. Selesai — aplikasi akan menampilkan dialog update otomatis.
+
+Apps Script hanya perlu di-deploy ulang kalau **logika script**-nya yang berubah.
+`APP_VERSION` / `APK_URL` di script tidak dipakai untuk OTA selama pengaturan
+"URL Update" di aplikasi kosong (default: repo GitHub).
+- Setiap rilis GitHub menaikkan versi (lihat `PANDUAN.txt`).
 
 ### Catatan penting OTA
 - Unggah APK sebagai **binary mentah** (drag-and-drop di GitHub, `gh release upload`,

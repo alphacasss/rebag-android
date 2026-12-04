@@ -29,16 +29,14 @@ UPDATE OTOMATIS (OTA):
 Aplikasi mengecek update otomatis saat dibuka (bisa dimatikan di Pengaturan),
 atau lewat tombol "Cek Update" di halaman Pengaturan.
 
-Cara mengaktifkan:
-1. Upload APK ke hosting dengan URL langsung (Google Drive share link yang
-   diubah ke direct download, Dropbox, GitHub release, dll).
-2. Di Apps Script, isi:
-     var APK_URL = 'URL_APK_LANGSUNG';
-     var APP_VERSION = 4;      // lebih besar dari versi terpasang (2)
-     var CATATAN_UPDATE = 'Catatan versi baru';
-3. Deploy ulang Web App (New version).
-4. Di aplikasi, buka Pengaturan → tekan "Cek Update". Akan muncul dialog
-   unduh & pasang. Izinkan "Install unknown apps" jika diminta.
+Cara rilis (default: langsung dari GitHub Releases, TANPA deploy ulang script):
+1. Naikkan versi di app/build.gradle.kts (versionCode + versionName).
+2. Build APK, buat Release GitHub "vX.Y", upload APK sebagai aset.
+3. Buka aplikasi → akan muncul dialog "Update tersedia vX.Y" → Unduh & pasang.
+   Izinkan "Install unknown apps" / tekan "Install anyway" jika diminta.
+
+Apps Script hanya di-deploy ulang jika logika scriptnya berubah — bukan setiap
+rilis APK. Kolom "URL Update" di Pengaturan biasanya dikosongkan.
 
 PENTING:
  - Upload APK sebagai file binary mentah (drag-and-drop / gh release upload /
