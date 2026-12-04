@@ -27,7 +27,9 @@ class SettingsActivity : Activity() {
     private lateinit var etSheetBaru: EditText
     private lateinit var sheetSpn: Spinner
     private lateinit var sheetsManager: SheetsManager
+    private lateinit var akunHint: TextView
     private var namaTertunda: String? = null
+    private var loginUntukBuat = false
     private val reqLogin = 991
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,9 +87,10 @@ class SettingsActivity : Activity() {
             startActivityForResult(sheetsManager.intentLogin(), reqLogin)
         }))
         val emailAkun = sheetsManager.akunMasuk()?.email
-        cardSheet.addView(Ui.hint(this,
+        akunHint = Ui.hint(this,
             if (emailAkun.isNullOrBlank()) "Belum login Google. Login hanya diperlukan untuk membuat sheet baru."
-            else "Login sebagai $emailAkun"))
+            else "Login sebagai $emailAkun")
+        cardSheet.addView(akunHint)
         cardSheet.addView(Ui.label(this, "Sheet aktif (tab Google Sheet yang dipakai aplikasi)"))
         val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
             .split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -181,6 +184,7 @@ class SettingsActivity : Activity() {
             .setPositiveButton("Buat") { _, _ ->
                 if (sheetsManager.akunMasuk() == null) {
                     namaTertunda = nama
+                    loginUntukBuat = true
                     startActivityForResult(sheetsManager.intentLogin(), reqLogin)
                 } else {
                     buatSheetLewatApi(nama)
@@ -211,10 +215,16 @@ class SettingsActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != reqLogin) return
+        val email = sheetsManager.akunMasuk()?.email
+        akunHint.text = if (email.isNullOrBlank())
+            "Belum login Google. Login hanya diperlukan untuk membuat sheet baru."
+        else "Login sebagai $email"
+        val nama = namaTertunda
+        val untukBuat = loginUntukBuat
+        namaTertunda = null
+        loginUntukBuat = false
         if (resultCode == RESULT_OK) {
-            val nama = namaTertunda
-            namaTertunda = null
-            if (!nama.isNullOrBlank()) buatSheetLewatApi(nama)
+            if (untukBuat && !nama.isNullOrBlank()) buatSheetLewatApi(nama)
         } else {
             Toast.makeText(this, "Login Google gagal.", Toast.LENGTH_SHORT).show()
         }

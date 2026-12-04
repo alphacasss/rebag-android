@@ -294,12 +294,12 @@ class MainActivity : Activity() {
         }
         box.addView(TextView(this).apply {
             text = label
-            textSize = 9f
+            textSize = 11f
             setTextColor(Ui.MUTED)
         })
         val nilai = TextView(this).apply {
             text = "0"
-            textSize = 14f
+            textSize = 20f
             setTextColor(Ui.PRIMARY)
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(0, dp(this@MainActivity, 4f), 0, 0)
@@ -373,6 +373,16 @@ class MainActivity : Activity() {
                 return@post
             }
             val data = resp.optJSONArray("rows") ?: JSONArray()
+
+            // Buang baris dobol yang tersimpan sebelum perbaikan format tanggal.
+            val unik = JSONArray()
+            for (i in 0 until rows.length()) {
+                val l = rows.optJSONArray(i) ?: continue
+                if (jumlahSama(unik, l) == 0) unik.put(l)
+            }
+            while (rows.length() > 0) rows.remove(rows.length() - 1)
+            for (i in 0 until unik.length()) rows.put(unik.optJSONArray(i))
+
             var baru = 0
             for (i in 0 until data.length()) {
                 val b = data.optJSONArray(i) ?: continue
@@ -466,7 +476,7 @@ class MainActivity : Activity() {
         })
         info.addView(TextView(this).apply {
             text = "Koli ${rapih(angka(b.optString(4)))} • Total ${rapih(angka(b.optString(2)))}"
-            textSize = 11f
+            textSize = 14f
             setTextColor(Ui.MUTED)
             setPadding(0, dp(context, 4f), 0, 0)
         })

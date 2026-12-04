@@ -150,7 +150,12 @@ object SheetTemplate {
                     .setVerticalAlignment("MIDDLE")
                     .setWrapStrategy("WRAP"))
             ))
-            out += rumus(sheetId, baris, 2, RUMUS_RINGKASAN[i])
+            val formatNilai = CellFormat()
+                .setBackgroundColor(warna(latar))
+                .setTextFormat(teks("#1F3A5F"))
+                .setHorizontalAlignment("RIGHT")
+                .setNumberFormat(angka())
+            out += rumus(sheetId, baris, 2, RUMUS_RINGKASAN[i], formatNilai)
             out += Request().setUpdateDimensionProperties(
                 UpdateDimensionPropertiesRequest()
                     .setRange(DimensionRange()
@@ -205,13 +210,16 @@ object SheetTemplate {
             .setRows(listOf(RowData().setValues(cells)))
             .setFields("userEnteredValue,userEnteredFormat"))
 
-    private fun rumus(sheetId: Int, baris: Int, kolom: Int, formula: String) =
-        Request().setUpdateCells(UpdateCellsRequest()
+    private fun rumus(
+        sheetId: Int, baris: Int, kolom: Int, formula: String, format: CellFormat? = null
+    ): Request {
+        val selFormula = CellData().setUserEnteredValue(ExtendedValue().setFormulaValue(formula))
+        if (format != null) selFormula.userEnteredFormat = format
+        return Request().setUpdateCells(UpdateCellsRequest()
             .setRange(grid(sheetId, baris, baris + 1, kolom, kolom + 1))
-            .setRows(listOf(RowData().setValues(listOf(
-                CellData().setUserEnteredValue(ExtendedValue().setFormulaValue(formula))
-            ))))
-            .setFields("userEnteredValue"))
+            .setRows(listOf(RowData().setValues(listOf(selFormula))))
+            .setFields(if (format == null) "userEnteredValue" else "userEnteredValue,userEnteredFormat"))
+    }
 
     private fun ulang(
         sheetId: Int, awalBaris: Int, akhirBaris: Int,
