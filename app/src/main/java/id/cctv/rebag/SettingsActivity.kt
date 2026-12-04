@@ -81,9 +81,9 @@ class SettingsActivity : Activity() {
 
         // --- MANAJEMEN SHEET ---
         val cardSheet = Ui.card(this).apply { addView(Ui.title(context, "MANAJEMEN SHEET")) }
-        cardSheet.addView(Ui.button(this, "Login Google", false) {
+        cardSheet.addView(Ui.row(this, Ui.button(this, "Login Google", false) {
             startActivityForResult(sheetsManager.intentLogin(), reqLogin)
-        })
+        }))
         val emailAkun = sheetsManager.akunMasuk()?.email
         cardSheet.addView(Ui.hint(this,
             if (emailAkun.isNullOrBlank()) "Belum login Google. Login hanya diperlukan untuk membuat sheet baru."
@@ -108,11 +108,11 @@ class SettingsActivity : Activity() {
             textSize = 14f
         }
         cardSheet.addView(etSheetBaru)
-        cardSheet.addView(Ui.button(this, "Simpan Sheet Aktif", false) {
+        cardSheet.addView(Ui.row(this, Ui.button(this, "Simpan Sheet Aktif", false) {
             simpanSheetAktif(sheetSpn.selectedItem.toString())
-        })
-        cardSheet.addView(Ui.button(this, "Buat Sheet Baru", false) { buatSheetBaru() })
-        cardSheet.addView(Ui.button(this, "Sync Sheet List", false) { syncSheetList() })
+        }))
+        cardSheet.addView(Ui.row(this, Ui.button(this, "Buat Sheet Baru", false) { buatSheetBaru() }))
+        cardSheet.addView(Ui.row(this, Ui.button(this, "Sync Sheet List", false) { syncSheetList() }))
         cardSheet.addView(Ui.hint(this, "Baca nama sheet dari spreadsheet."))
         root.addView(cardSheet)
 
