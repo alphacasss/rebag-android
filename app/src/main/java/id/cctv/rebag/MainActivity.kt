@@ -306,12 +306,22 @@ class MainActivity : Activity() {
         })
         val nilai = TextView(this).apply {
             text = "0"
-            textSize = 20f
-            setTextColor(Ui.PRIMARY)
+            textSize = 18f
+            setTextColor(Ui.SURFACE)
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(this@MainActivity, 4f), 0, 0)
+            isSingleLine = true
+            gravity = android.view.Gravity.CENTER
         }
-        box.addView(nilai)
+        val sorotan = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Ui.rounded(Ui.ACCENT_DARK, 10f)
+            setPadding(dp(context, 10f), dp(context, 6f), dp(context, 10f), dp(context, 6f))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(context, 6f) }
+            addView(nilai)
+        }
+        box.addView(sorotan)
         return box to nilai
     }
 
@@ -486,8 +496,10 @@ class MainActivity : Activity() {
         info.addView(TextView(this).apply {
             text = "Koli ${rapih(angka(b.optString(4)))} • Total ${rapih(angka(b.optString(2)))}"
             textSize = 14f
-            setTextColor(Ui.MUTED)
-            setPadding(0, dp(context, 4f), 0, 0)
+            setTextColor(Ui.ACCENT_DARK)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            background = Ui.rounded(Ui.ACCENT_LIGHT, 8f)
+            setPadding(dp(context, 8f), dp(context, 4f), dp(context, 8f), dp(context, 4f))
         })
         return Ui.row(
             this, info,
