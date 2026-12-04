@@ -12,6 +12,7 @@ import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.sheets.v4.Sheets
 import com.google.api.services.sheets.v4.model.BatchUpdateSpreadsheetRequest
+import com.google.api.services.sheets.v4.model.DeleteSheetRequest
 
 class SheetsManager(private val activity: Activity) {
 
@@ -21,6 +22,14 @@ class SheetsManager(private val activity: Activity) {
             @Suppress("UNUSED_PARAMETER")
             val diabaikan = dariPrefs
             return SheetNameValidator.sudahAda(nama, dariApi)
+        }
+
+        fun sheetIdUntuk(nama: String, sheets: List<Pair<Int, String>>): Int? =
+            sheets.firstOrNull { it.second == nama }?.first
+
+        fun sheetPengganti(nama: String, daftar: List<String>): String? {
+            val sisa = daftar.filter { it != nama }
+            return if ("REBAG HARIAN" in sisa) "REBAG HARIAN" else sisa.firstOrNull()
         }
     }
 
@@ -83,6 +92,60 @@ class SheetsManager(private val activity: Activity) {
                 activity.runOnUiThread { selesai(false, pesan) }
             } catch (e: Exception) {
                 activity.runOnUiThread { selesai(false, e.message ?: "Gagal membuat sheet.") }
+            }
+        }.start()
+    }
+
+    fun hapusSheet(nama: String, selesai: (Boolean, String) -> Unit) {
+        val akun = akunMasuk()
+        if (akun == null) {
+            selesai(false, "Login Google dulu untuk menghapus sheet.")
+            return
+        }
+
+        Thread {
+            try {
+                val credential = GoogleAccountCredential.usingOAuth2(
+                    activity, listOf(SheetTemplate.SCOPE)
+                )
+                credential.selectedAccountName = akun.email
+                val sheets = Sheets.Builder(
+                    AndroidHttp.newCompatibleTransport(), GsonFactory(), credential
+                ).setApplicationName("RebagHarian").build()
+
+                val info = sheets.spreadsheets().get(SheetTemplate.SPREADSHEET_ID)
+                    .setFields("sheets.properties(sheetId,title)")
+                    .execute()
+                val daftar = info.sheets?.mapNotNull {
+                    val id = it.properties?.sheetId ?: return@mapNotNull null
+                    val judul = it.properties?.title ?: return@mapNotNull null
+                    id to judul
+                } ?: emptyList()
+                val sheetId = sheetIdUntuk(nama, daftar)
+                if (sheetId == null) {
+                    activity.runOnUiThread {
+                        selesai(false, "Sheet tidak ditemukan di spreadsheet.")
+                    }
+                    return@Thread
+                }
+
+                sheets.spreadsheets().batchUpdate(
+                    SheetTemplate.SPREADSHEET_ID,
+                    BatchUpdateSpreadsheetRequest().setRequests(
+                        listOf(com.google.api.services.sheets.v4.model.Request()
+                            .setDeleteSheet(DeleteSheetRequest().setSheetId(sheetId)))
+                    )
+                ).execute()
+
+                activity.runOnUiThread { selesai(true, "") }
+            } catch (e: GoogleJsonResponseException) {
+                val pesan = when (e.details?.code ?: e.statusCode) {
+                    403 -> "Share spreadsheet ke akun Google Anda sebagai Editor."
+                    else -> e.message ?: "Gagal menghapus sheet."
+                }
+                activity.runOnUiThread { selesai(false, pesan) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { selesai(false, e.message ?: "Gagal menghapus sheet.") }
             }
         }.start()
     }
