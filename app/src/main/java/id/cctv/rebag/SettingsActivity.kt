@@ -30,6 +30,7 @@ class SettingsActivity : Activity() {
     private lateinit var akunHint: TextView
     private var namaTertunda: String? = null
     private var loginUntukBuat = false
+    private var hapusTertunda = false
     private val reqLogin = 991
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,6 +116,7 @@ class SettingsActivity : Activity() {
             simpanSheetAktif(sheetSpn.selectedItem.toString())
         }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Buat Sheet Baru", false) { buatSheetBaru() }))
+        cardSheet.addView(Ui.row(this, Ui.button(this, "Hapus Sheet", false) { konfirmasiHapusSheet() }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Sync Sheet List", false) { syncSheetList() }))
         cardSheet.addView(Ui.hint(this, "Baca nama sheet dari spreadsheet."))
         root.addView(cardSheet)
@@ -212,6 +214,50 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun daftarSheetPrefs(): List<String> =
+        (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+            .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun konfirmasiHapusSheet() {
+        val nama = sheetSpn.selectedItem.toString()
+        val sisa = daftarSheetPrefs().filter { it != nama }
+        if (sisa.isEmpty()) {
+            Toast.makeText(this, "Tidak bisa menghapus satu-satunya sheet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Hapus sheet")
+            .setMessage("Hapus sheet '$nama'? Semua data di sheet ini akan hilang permanen.")
+            .setPositiveButton("HAPUS") { _, _ ->
+                if (sheetsManager.akunMasuk() == null) {
+                    namaTertunda = nama
+                    hapusTertunda = true
+                    startActivityForResult(sheetsManager.intentLogin(), reqLogin)
+                } else {
+                    jalankanHapusSheet(nama, sisa)
+                }
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
+    }
+
+    private fun jalankanHapusSheet(nama: String, sisa: List<String>) {
+        sheetsManager.hapusSheet(nama) { berhasil, pesan ->
+            if (berhasil) {
+                val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
+                    ?: sisa.firstOrNull() ?: "REBAG HARIAN"
+                prefs.edit()
+                    .putString("sheetNames", sisa.joinToString(","))
+                    .putString("sheetName", pengganti)
+                    .apply()
+                pilihSheetList(sisa)
+                Toast.makeText(this@SettingsActivity, "Sheet '$nama' dihapus.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@SettingsActivity, pesan, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != reqLogin) return
@@ -221,10 +267,16 @@ class SettingsActivity : Activity() {
         else "Login sebagai $email"
         val nama = namaTertunda
         val untukBuat = loginUntukBuat
+        val untukHapus = hapusTertunda
         namaTertunda = null
         loginUntukBuat = false
+        hapusTertunda = false
         if (resultCode == RESULT_OK) {
-            if (untukBuat && !nama.isNullOrBlank()) buatSheetLewatApi(nama)
+            if (untukHapus && !nama.isNullOrBlank()) {
+                jalankanHapusSheet(nama, daftarSheetPrefs().filter { it != nama })
+            } else if (untukBuat && !nama.isNullOrBlank()) {
+                buatSheetLewatApi(nama)
+            }
         } else {
             Toast.makeText(this, "Login Google gagal.", Toast.LENGTH_SHORT).show()
         }
