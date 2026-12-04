@@ -37,10 +37,12 @@ Untuk rilis baru:
   menyimpan body `multipart/form-data` beserta boundary-nya, sehingga Android menolak
   file dengan "Failed to parse APK file". `UpdateManager` sudah membungkus pertahanan
   dengan membersihkan boundary tersebut, tetapi tetap unggah dengan benar.
-- Rilis ditandatangani dengan **debug key** yang sama seperti aplikasi yang terpasang
-  (`~/.android/debug.keystore`, alias `androiddebugkey`). Mengganti kunci menyebabkan
-  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` dan OTA tidak bisa memperbarui aplikasi.
-  Jangan ubah kunci pada rilis berikutnya.
+- Rilis ditandatangani dengan **private keystore** (`keystore/release.keystore`),
+  kredensialnya ada di `keystore.properties` (keduanya gitignored). Simpan cadangan
+  keduanya di tempat aman — tanpa kunci itu rilis berikutnya tidak bisa ditandatangani
+  dan OTA tidak bisa memperbarui aplikasi. Kunci lama (debug key) hanya dipakai sampai
+  v12; mulai v13 kunci privat dipakai, jadi perlu uninstall/reinstall sekali.
+- Setiap rilis GitHub menaikkan `versionCode`/`versionName` dan `APP_VERSION` di Apps Script.
 
 ## Pengaturan
 

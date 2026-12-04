@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+import java.io.FileInputStream
+import java.util.Properties
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties()
+keystoreProps.load(FileInputStream(keystorePropsFile))
+
 android {
     namespace = "id.cctv.rebag"
     compileSdk = 36
@@ -11,25 +18,23 @@ android {
         applicationId = "id.cctv.rebag"
         minSdk = 24
         targetSdk = 34
-        versionCode = 12
-        versionName = "12.0"
+        versionCode = 13
+        versionName = "13.0"
         // Mendukung vector drawable untuk launcher icon
         vectorDrawables.useSupportLibrary = true
     }
 
-    // OTA hanya bisa mengganti aplikasi yang ditandatangani dengan kunci yang SAMA.
-    // Aplikasi yang terpasang memakai debug key; memakai kunci lain menyebabkan
-    // INSTALL_FAILED_UPDATE_INCOMPATIBLE. Jadi release memakai debug key yang sama.
-    val otaKeystore = rootProject.file(
-        System.getProperty("user.home") + "/.android/debug.keystore"
-    )
-
+    // Release memakai private keystore (lihat keystore.properties, gitignored).
+    // Jangan hilangkan keystore.properties / keystore/release.keystore —
+    // tanpa kunci ini update OTA berikutnya tidak bisa ditandatangani.
     signingConfigs {
         create("release") {
-            storeFile = otaKeystore
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            storeFile = rootProject.file(
+                keystoreProps.getProperty("storeFile") ?: "keystore/release.keystore"
+            )
+            storePassword = keystoreProps.getProperty("storePassword") ?: ""
+            keyAlias = keystoreProps.getProperty("keyAlias") ?: "release"
+            keyPassword = keystoreProps.getProperty("keyPassword") ?: ""
         }
     }
 
