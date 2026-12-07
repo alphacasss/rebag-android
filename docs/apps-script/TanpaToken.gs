@@ -8,9 +8,9 @@ var SPREADSHEET_ID = '17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI';
 var NAMA_TAB = 'REBAG HARIAN';
 var TOKEN = '***';
 
-var APP_VERSION = 14;
-var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v14.0/RebagHarian-v14.0.apk';
-var CATATAN_UPDATE = 'Versi 14.0: kolom Kuantum di sheet = jumlah koli x 10.';
+var APP_VERSION = 15;
+var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v15.0/RebagHarian-v15.0.apk';
+var CATATAN_UPDATE = 'Versi 15.0: kuantum kolom D = total C x 10.';
 
 var HEADER = [
   'No', 'Tanggal', 'Total Hasil Rebag', 'Kuantum',
@@ -149,6 +149,23 @@ function doPost(e) {
       return _out({ ok: true, action: 'rapikanKuantum', count: diubahKuantum });
     }
 
+    if (aksi === 'rapikanD') {
+      // Koreksi satu kali: kolom D = kolom C x 10 (F tetap koli x 10).
+      var akhirD = ringData ? ringData - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      var diubahD = 0;
+      for (var rd = BARIS_DATA_AWAL; rd <= akhirD; rd++) {
+        var barisD = sh.getRange(rd, 1, 1, JUMLAH_KOLOM).getValues()[0];
+        if (String(barisD[6] === null || barisD[6] === undefined ? '' : barisD[6]).trim() === '') continue;
+        var nilaiD = _angka(barisD[2]) * 10;
+        if (_angka(barisD[3]) !== nilaiD) {
+          sh.getRange(rd, 4).setValue(nilaiD);
+          diubahD++;
+        }
+      }
+      _refreshRingkasan(sh);
+      return _out({ ok: true, action: 'rapikanD', count: diubahD });
+    }
+
     if (aksi === 'format') {
       // Pasang ulang judul, header, kotak, dan ringkasan TANPA menghapus data
       _formatTab(sh);
@@ -236,7 +253,7 @@ function doPost(e) {
           bersihEdit.length + 1,
           _tanggal(x[1]),
           saldoEdit,
-          koliEdit * 10,
+          saldoEdit * 10,
           koliEdit,
           koliEdit * 10,
           _teks(x[6])
@@ -362,7 +379,7 @@ function doPost(e) {
     rows.forEach(function (x) {
       saldo += x[4];
       x[2] = saldo;
-      x[3] = x[4] * 10;
+      x[3] = saldo * 10;
       x[5] = x[4] * 10;
       x[6] = _teks(x[6]);
     });
@@ -557,8 +574,8 @@ function _tulisRingkasan(sh, ring) {
   sh.getRange('A2').setFormula(
     '="Total Hasil Rebag: "&TEXT(IFERROR(INDEX(C' + BARIS_DATA_AWAL + ':C' +
     akhirData + ',COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0),"#,##0")' +
-    '&" KOLI | Total Kuantum: "&TEXT(SUM(F' + BARIS_DATA_AWAL + ':F' +
-    akhirData + '),"#,##0")&" KG"'
+    '&" KOLI | Total Kuantum: "&TEXT(IFERROR(INDEX(D' + BARIS_DATA_AWAL + ':D' +
+    akhirData + ',COUNTA(D' + BARIS_DATA_AWAL + ':D' + akhirData + ')),0),"#,##0")&" KG"'
   ).setFontWeight('bold').setFontColor(biru).setHorizontalAlignment('center');
 }
 

@@ -377,7 +377,7 @@ class MainActivity : Activity() {
             .put((rows.length() + 1).toString())
             .put(tanggal)
             .put(rapih(total))
-            .put(rapih(koli * 10))
+            .put(rapih(total * 10))
             .put(rapih(koli))
             .put(rapih(koli * 10))
             .put(lokasiSpinner.selectedItem.toString())
@@ -532,7 +532,7 @@ class MainActivity : Activity() {
             val koli = angka(b.optString(4))
             saldo += koli
             b.put(2, rapih(saldo))
-            b.put(3, rapih(koli * 10))
+            b.put(3, rapih(saldo * 10))
             b.put(5, rapih(koli * 10))
         }
     }
@@ -605,7 +605,7 @@ class MainActivity : Activity() {
                 val baru = JSONArray()
                     .put(lama.optString(0))
                     .put(tgl)
-                    .put("0").put(rapih(koli * 10))
+                    .put("0").put(rapih(angka(lama.optString(2)) * 10))
                     .put(rapih(koli)).put(rapih(koli * 10))
                     .put(lokasiDialog.selectedItem.toString())
                 rows.put(index, baru)
