@@ -1,0 +1,838 @@
+/**
+ * REBAG HARIAN - Web App Apps Script
+ * Template 7 kolom: No | Tanggal | Total Hasil Rebag | Kuantum |
+ *                   Jumlah Koli per Hari | Kuantum | Lokasi Tumpukan
+ * Tanpa Google Cloud / OAuth Client. Token tidak diverifikasi.
+ */
+var SPREADSHEET_ID = '17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI';
+var NAMA_TAB = 'REBAG HARIAN';
+var TOKEN = '***';
+
+var APP_VERSION = 14;
+var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v14.0/RebagHarian-v14.0.apk';
+var CATATAN_UPDATE = 'Versi 14.0: kolom Kuantum di sheet = jumlah koli x 10.';
+
+var HEADER = [
+  'No', 'Tanggal', 'Total Hasil Rebag', 'Kuantum',
+  'Jumlah Koli per Hari', 'Kuantum', 'Lokasi Tumpukan'
+];
+var JUMLAH_KOLOM = HEADER.length;
+var BARIS_DATA_AWAL = 5;
+var BARIS_DATA_AKHIR = 34;
+var RINGKASAN = 38;
+
+/** Cek koneksi, info update OTA, dan rapikan template. */
+function doGet(e) {
+  try {
+    if (e && e.parameter && e.parameter.update) {
+      return _out({
+        ok: true,
+        versi: APP_VERSION,
+        url: APK_URL,
+        catatan: CATATAN_UPDATE
+      });
+    }
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var sh = _pastikanTab(ss, e && e.parameter.sheet ? e.parameter.sheet : NAMA_TAB);
+    _refreshRingkasan(sh);
+    return _out({
+      ok: true,
+      status: 'Rebag Web App aktif',
+      sheet: NAMA_TAB,
+      template: 'siap'
+    });
+  } catch (err) {
+    return _out({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+/** Terima data dari Windows / Android. */
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return _out({ ok: false, error: 'Body permintaan kosong' });
+    }
+    var body;
+    try {
+      body = JSON.parse(e.postData.contents);
+    } catch (err) {
+      return _out({ ok: false, error: 'JSON tidak valid' });
+    }
+
+    var aksi = body.action || 'tambah';
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format') {
+      return _out({ ok: false, error: 'Tidak ada baris' });
+    }
+
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB);
+    var ringData = _cariRingkasan(sh);
+
+    if (aksi === 'hapus') {
+      var dicari = body.rows.map(_barisNormal);
+      var akhir = ringData ? ringData - 1
+        : Math.max(sh.getLastRow(), BARIS_DATA_AWAL);
+      var isi = sh.getRange(BARIS_DATA_AWAL, 1,
+        Math.max(1, akhir - BARIS_DATA_AWAL + 1), JUMLAH_KOLOM).getValues();
+      var ketemu = [];
+      for (var a = 0; a < isi.length; a++) {
+        for (var b = 0; b < dicari.length; b++) {
+          if (_sama(isi[a], dicari[b])) {
+            ketemu.push(BARIS_DATA_AWAL + a);
+            dicari.splice(b, 1);
+            break;
+          }
+        }
+      }
+      ketemu.sort(function (x, y) { return y - x; });
+      ketemu.forEach(function (r) { sh.deleteRow(r); });
+      _refreshRingkasan(sh);
+      return _out({ ok: true, count: ketemu.length, action: 'hapus' });
+    }
+
+    if (aksi === 'baca') {
+      var akhirBaca = ringData ? ringData - 1
+        : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      var isiBaca = sh.getRange(BARIS_DATA_AWAL, 1,
+        Math.max(1, akhirBaca - BARIS_DATA_AWAL + 1), JUMLAH_KOLOM).getValues();
+      var keluar = [];
+      isiBaca.forEach(function (r) {
+        var kosong = r.every(function (x) {
+          return String(x === null || x === undefined ? '' : x).trim() === '';
+        });
+        if (!kosong) {
+          keluar.push([
+            String(Math.round(_angka(r[0]))),
+            _tanggal(r[1]),
+            _rapih(_angka(r[2])),
+            _rapih(_angka(r[3])),
+            _rapih(_angka(r[4])),
+            _rapih(_angka(r[5])),
+            _teks(r[6])
+          ]);
+        }
+      });
+      return _out({ ok: true, rows: keluar, count: keluar.length, action: 'baca' });
+    }
+
+    if (aksi === 'setdate') {
+      var jumlahTanggal = 0;
+      body.rows.forEach(function (x) {
+        var barisT = Number(x[0]);
+        var tahunT = Number(x[1]);
+        var bulanT = Number(x[2]);
+        var hariT = Number(x[3]);
+        var selT = sh.getRange(barisT, 2);
+        // Tulis sebagai teks biasa supaya tidak ada konversi timezone
+        // antara script (GMT+8) dan spreadsheet (GMT+7).
+        selT.setNumberFormat('@');
+        selT.setValue(_dua(hariT) + '-' + _dua(bulanT) + '-' + tahunT);
+        jumlahTanggal++;
+      });
+      return _out({ ok: true, action: 'setdate', count: jumlahTanggal });
+    }
+
+    if (aksi === 'rapikanKuantum') {
+      // Koreksi sekali jalan: kolom D (Kuantum) = kolom E (koli) x 10.
+      var akhirKuantum = ringData ? ringData - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      var diubahKuantum = 0;
+      for (var rk = BARIS_DATA_AWAL; rk <= akhirKuantum; rk++) {
+        var areaKuantum = sh.getRange(rk, 1, 1, JUMLAH_KOLOM).getValues()[0];
+        if (String(areaKuantum[6] === null || areaKuantum[6] === undefined ? '' : areaKuantum[6]).trim() === '') continue;
+        var koliKuantum = _angka(areaKuantum[4]);
+        var nilaiD = _angka(areaKuantum[3]);
+        if (nilaiD !== koliKuantum * 10) {
+          sh.getRange(rk, 4).setValue(koliKuantum * 10);
+          diubahKuantum++;
+        }
+      }
+      return _out({ ok: true, action: 'rapikanKuantum', count: diubahKuantum });
+    }
+
+    if (aksi === 'format') {
+      // Pasang ulang judul, header, kotak, dan ringkasan TANPA menghapus data
+      _formatTab(sh);
+      return _out({ ok: true, action: 'format' });
+    }
+
+    if (aksi === 'balikdesember') {
+      // Koreksi sekali jalan: "12-MM-YYYY" dari B13 ke bawah adalah
+      // "MM-12-YYYY" (tanggal Desember yang komponennya tertukar).
+      var akhirBalik = ringData ? ringData - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      var diubah = 0;
+      for (var rb = 13; rb <= akhirBalik; rb++) {
+        var selBalik = sh.getRange(rb, 2);
+        var nilaiBalik = selBalik.getValue();
+        var isiBalik = _teks(nilaiBalik);
+        var mBalik = isiBalik.match(/^12-(\d{1,2})-(\d{4})$/);
+        if (mBalik) {
+          selBalik.setValue(new Date(Number(mBalik[2]), 11, Number(mBalik[1])));
+          selBalik.setNumberFormat('@');
+          diubah++;
+        } else if (Object.prototype.toString.call(nilaiBalik) === '[object Date]' &&
+                   nilaiBalik.getDate() === 12 && nilaiBalik.getMonth() !== 11) {
+          // Objek Date bertukar: 12 Maret harus jadi 3 Desember.
+          // Tulis sebagai Date, bukan string, supaya Sheets tidak mengubahnya
+          // kembali ke 12 Maret saat membaca "03-12-2026".
+          var bulanLama = nilaiBalik.getMonth() + 1;
+          selBalik.setValue(new Date(nilaiBalik.getFullYear(), 11, bulanLama));
+          selBalik.setNumberFormat('@');
+          diubah++;
+        }
+      }
+      return _out({ ok: true, action: 'balikdesember', count: diubah });
+    }
+
+    if (aksi === 'buat') {
+      // Buat tab baru (format 7 kolom)
+      var namaTab = body.sheet || body.tab || NAMA_TAB;
+      _buatTab(ss, namaTab);
+      return _out({ ok: true, action: 'buat', sheet: namaTab });
+    }
+
+    if (aksi === 'daftar') {
+      // Daftar nama sheet/tab di spreadsheet (termasuk yang dibuat manual)
+      var shs = ss.getSheets();
+      var nama = [];
+      for (var i = 0; i < shs.length; i++) {
+        nama.push(shs[i].getName());
+      }
+      return _out({ ok: true, sheets: nama.join(","), count: nama.length });
+    }
+
+    if (aksi === 'edit') {
+      var lama = body.lama;
+      var baru = body.baru;
+      if (!lama || !baru) {
+        return _out({ ok: false, error: 'Data edit tidak lengkap' });
+      }
+      var akhirEdit = ringData ? ringData - 1
+        : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      var ketemuEdit = -1;
+      var isiEdit = sh.getRange(BARIS_DATA_AWAL, 1,
+        Math.max(1, akhirEdit - BARIS_DATA_AWAL + 1), JUMLAH_KOLOM).getValues();
+      for (var e = 0; e < isiEdit.length; e++) {
+        if (_sama(isiEdit[e], lama)) {
+          ketemuEdit = e;
+          break;
+        }
+      }
+      if (ketemuEdit < 0) {
+        return _out({ ok: false, error: 'Baris tidak ditemukan di sheet' });
+      }
+      var ganti = _barisNormal(baru);
+      isiEdit[ketemuEdit] = [
+        ganti[0], ganti[1], 0, 0, ganti[4], 0, ganti[6]
+      ];
+      var saldoEdit = 0;
+      var bersihEdit = [];
+      isiEdit.forEach(function (x) {
+        if (String(x[0] || '').trim() === '' &&
+            String(x[1] || '').trim() === '' &&
+            String(x[6] || '').trim() === '') return;
+        var koliEdit = _angka(x[4]);
+        saldoEdit += koliEdit;
+        bersihEdit.push([
+          bersihEdit.length + 1,
+          _tanggal(x[1]),
+          saldoEdit,
+          koliEdit * 10,
+          koliEdit,
+          koliEdit * 10,
+          _teks(x[6])
+        ]);
+      });
+      if (bersihEdit.length) {
+        sh.getRange(BARIS_DATA_AWAL, 1, bersihEdit.length, JUMLAH_KOLOM)
+          .setValues(bersihEdit);
+      }
+      _refreshRingkasan(sh);
+      return _out({ ok: true, count: 1, action: 'edit' });
+    }
+
+    if (aksi === 'clear') {
+      // Hapus semua baris data (biar sinkron dengan Hapus Semua di Android)
+      var akhirData = ringData ? ringData - 1
+        : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      var jumlah = 0;
+      for (var r = akhirData; r >= BARIS_DATA_AWAL; r--) {
+        var isi = sh.getRange(r, 1, 1, JUMLAH_KOLOM).getValues()[0];
+        if (isi.some(function (v) { return String(v || '').trim() !== ''; })) {
+          sh.deleteRow(r);
+          jumlah++;
+        }
+      }
+      // Bersihkan sisa fill/warna di area data
+      var sisa = ringData ? ringData + 6 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+      for (var r2 = BARIS_DATA_AWAL; r2 <= sisa; r2++) {
+        sh.getRange(r2, 1, 1, JUMLAH_KOLOM).setBackground('#ffffff');
+        sh.getRange(r2, 2).setNumberFormat('@');
+      }
+      _refreshRingkasan(sh);
+      return _out({ ok: true, count: jumlah, action: 'clear' });
+    }
+
+    var kunci = LockService.getScriptLock();
+    try {
+      kunci.waitLock(30000);
+    } catch (err) {
+      return _out({ ok: false, error: 'Sheet sedang dipakai. Coba lagi.' });
+    }
+
+    // Lewati baris yang isinya sudah ada di sheet
+    var areaCek = sh.getRange(BARIS_DATA_AWAL, 1,
+      (ringData ? ringData - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR))
+        - BARIS_DATA_AWAL + 1, JUMLAH_KOLOM).getValues();
+    var unikRows = [];
+    body.rows.forEach(function (rr) {
+      var sudah = areaCek.some(function (x) { return _sama(x, rr); });
+      if (!sudah) {
+        unikRows.push(rr);
+        areaCek.push(_barisNormal(rr));
+      }
+    });
+    var dilewati = body.rows.length - unikRows.length;
+    body.rows = unikRows;
+    if (!body.rows.length) {
+      kunci.releaseLock();
+      return _out({ ok: true, count: 0, action: 'tambah', info: 'sudah ada' });
+    }
+
+    // Saldo akumulasi dari baris data terakhir di sheet
+    var saldo = 0;
+    var sAwalData = ringData ? ringData - 1
+      : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+    for (var s = sAwalData; s >= BARIS_DATA_AWAL; s--) {
+      var aSaldo = String(sh.getRange(s, 1, 1, 1).getValue() || '').trim();
+      if (aSaldo !== '') {
+        saldo = _angka(sh.getRange(s, 3, 1, 1).getValue());
+        break;
+      }
+    }
+
+    var batasCari = ringData ? ringData - 1
+      : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+    var target = -1;
+    var tersedia = 0;
+    for (var t = BARIS_DATA_AWAL; t <= batasCari; t++) {
+      var kosong = sh.getRange(t, 1, 1, JUMLAH_KOLOM).getValues()[0]
+        .every(function (x) {
+          return String(x === null || x === undefined ? '' : x).trim() === '';
+        });
+      if (kosong) {
+        if (target === -1) target = t;
+        tersedia++;
+      }
+    }
+    if (target !== -1 && ringData && body.rows.length > tersedia) {
+      // Slot kosong tidak cukup: sisip baris SEBELUM penulisan, jangan timpa ringkasan
+      sh.insertRowsBefore(ringData, body.rows.length - tersedia);
+    } else if (target === -1 && ringData) {
+      sh.insertRowsBefore(ringData, body.rows.length);
+      target = ringData;
+    } else if (target === -1) {
+      target = batasCari + 1;
+    }
+
+    // Baris baru (insert otomatis) putih, bergaris, format angka rapi
+    for (var i = 0; i < body.rows.length; i++) {
+      var barisBaru = sh.getRange(target + i, 1, 1, JUMLAH_KOLOM);
+      barisBaru.setBackground('#ffffff')
+        .setFontColor('#000000')
+        .setBorder(true, true, true, true, true, true, '#B7C9E2',
+          SpreadsheetApp.BorderStyle.SOLID);
+      for (var k = 0; k <= 6; k++) {
+        if (k !== 1) sh.getRange(target + i, k + 1).setNumberFormat('#,##0');
+      }
+      sh.getRange(target + i, 2).setNumberFormat('@');
+    }
+
+    var rows = body.rows.map(function (r) {
+      var x = Array.isArray(r) ? r.slice() : [];
+      for (var k = 0; k < JUMLAH_KOLOM; k++) {
+        if (x[k] === undefined || x[k] === null) x[k] = '';
+      }
+      [0, 2, 3, 4, 5].forEach(function (k) {
+        x[k] = _angka(x[k]);
+      });
+      x[1] = _tanggal(x[1]);
+      return x;
+    });
+
+    rows.forEach(function (x) {
+      saldo += x[4];
+      x[2] = saldo;
+      x[3] = x[4] * 10;
+      x[5] = x[4] * 10;
+      x[6] = _teks(x[6]);
+    });
+
+    sh.getRange(target, 1, rows.length, JUMLAH_KOLOM).setValues(rows);
+    _refreshRingkasan(sh);
+    kunci.releaseLock();
+    return _out({
+      ok: true, count: rows.length, target: target, dilewati: dilewati
+    });
+
+  } catch (err) {
+    return _out({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+function _cariRingkasan(sh) {
+  var kol = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues();
+  for (var i = 0; i < kol.length; i++) {
+    if (String(kol[i][0] || '').toUpperCase().indexOf('RINGKASAN') === 0) {
+      return i + 1;
+    }
+  }
+  return 0;
+}
+
+/** Pastikan tab ada dan berformat. */
+function _pastikanTab(ss, nama) {
+  nama = nama || NAMA_TAB;
+  var sh = ss.getSheetByName(nama);
+  if (!sh) {
+    sh = ss.insertSheet(NAMA_TAB);
+    _formatTab(sh);
+    return sh;
+  }
+
+  // Header lama 5 kolom: migrasi data ke format 7 kolom
+  if (String(sh.getRange(4, 1).getValue() || '').trim() !== HEADER[0]) {
+    var lama = sh.getRange(BARIS_DATA_AWAL, 1,
+      BARIS_DATA_AKHIR - BARIS_DATA_AWAL + 1, 5).getValues();
+    var pindahan = [];
+    lama.forEach(function (r, i) {
+      var kosong = r.every(function (x) {
+        return String(x === null || x === undefined ? '' : x).trim() === '';
+      });
+      if (!kosong) {
+        var total = _angka(r[1]);
+        var koli = _angka(r[2]);
+        pindahan.push([
+          String(i + 1), _teks(r[0]), total, total * 10,
+          koli, koli * 10, _teks(r[4])
+        ]);
+      }
+    });
+    sh.clear();
+    _formatTab(sh);
+    if (pindahan.length) {
+      sh.getRange(BARIS_DATA_AWAL, 1, pindahan.length, JUMLAH_KOLOM)
+        .setValues(pindahan);
+    }
+  }
+  return sh;
+}
+
+/** Buat tab baru + format 7 kolom. */
+function _buatTab(ss, nama) {
+  nama = nama || NAMA_TAB;
+  if (ss.getSheetByName(nama)) {
+    return ss.getSheetByName(nama);
+  }
+  var sh = ss.insertSheet(nama);
+  _formatTab(sh);
+  return sh;
+}
+
+/** Pasang judul, header 7 kolom, kotak data, dan ringkasan. */
+function _formatTab(sh) {
+  var biru = '#1F3A5F';
+  var muda = '#DCE6F1';
+  var kuning = '#FFF2CC';
+  var putih = '#FFFFFF';
+  var gaya = SpreadsheetApp.BorderStyle.SOLID;
+
+  sh.getRange(1, 1, 1, JUMLAH_KOLOM).merge()
+    .setValue('REKAP HASIL REBAG HARIAN')
+    .setBackground(muda).setFontColor(biru).setFontSize(16)
+    .setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange(2, 1, 1, JUMLAH_KOLOM).merge()
+    .setValue('Template kotak - diisi otomatis dari aplikasi Rebag')
+    .setBackground(muda).setFontColor(biru).setHorizontalAlignment('center');
+  sh.getRange(3, 1, 1, JUMLAH_KOLOM).merge()
+    .setValue('Baris 4 = judul kolom. Baris 5 s/d 34 = kotak data.')
+    .setFontColor('#666666').setFontSize(9);
+
+  sh.getRange(4, 1, 1, JUMLAH_KOLOM).setValues([HEADER])
+    .setBackground(muda).setFontColor(biru).setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+
+  var luas = BARIS_DATA_AKHIR - BARIS_DATA_AWAL + 1;
+  var area = sh.getRange(BARIS_DATA_AWAL, 1, luas, JUMLAH_KOLOM);
+  area.setBorder(true, true, true, true, true, true, '#B7C9E2', gaya);
+  area.setBackground('#FFFFFF');
+  area.setFontColor('#000000');
+  for (var i = 0; i < luas; i++) {
+    for (var k = 0; k <= 6; k++) {
+      if (k !== 1) sh.getRange(BARIS_DATA_AWAL + i, k + 1).setNumberFormat('#,##0');
+    }
+    var selTanggal = sh.getRange(BARIS_DATA_AWAL + i, 2);
+    var isiTanggal = selTanggal.getValue();
+    if (String(isiTanggal === null || isiTanggal === undefined ? '' : isiTanggal).trim() !== '') {
+      var tanggalRapi = _tanggal(isiTanggal);
+      if (String(isiTanggal) !== tanggalRapi) selTanggal.setValue(tanggalRapi);
+    }
+    selTanggal.setNumberFormat('@');
+  }
+
+  sh.setColumnWidth(1, 55);
+  sh.setColumnWidth(2, 115);
+  sh.setColumnWidth(3, 165);
+  sh.setColumnWidth(4, 120);
+  sh.setColumnWidth(5, 165);
+  sh.setColumnWidth(6, 120);
+  sh.setColumnWidth(7, 165);
+  sh.setFrozenRows(4);
+  _tulisRingkasan(sh, RINGKASAN);
+  _tulisRekapTanggal(sh, RINGKASAN - 1);
+  _tulisTumpukan(sh, RINGKASAN - 1);
+  sh.hideColumns(19);
+  sh.hideColumns(20);
+}
+
+/** Tulis tabel ringkasan di bawah area data. */
+function _tulisRingkasan(sh, ring) {
+  var biru = '#1F3A5F';
+  var putih = '#FFFFFF';
+  var kuning = '#FFF2CC';
+  var gaya = SpreadsheetApp.BorderStyle.SOLID;
+  var h = ring;
+  var akhirData = ring - 1;
+  while (akhirData >= BARIS_DATA_AWAL &&
+         String(sh.getRange(akhirData, 1, 1, 1).getValue() || '').trim() === '') {
+    akhirData--;
+  }
+  if (akhirData < BARIS_DATA_AWAL) akhirData = BARIS_DATA_AWAL;
+
+  // Judul ringkasan: gabung A:C biar muat
+  sh.getRange(h, 1, 1, 3).merge().setValue('RINGKASAN (otomatis)')
+    .setBackground(putih).setFontColor(biru).setFontWeight('bold')
+    .setFontSize(11).setHorizontalAlignment('center');
+
+  // Header kolom: A:B = keterangan, C = nilai
+  sh.getRange(h + 1, 1, 1, 2).merge().setValue('KETERANGAN')
+    .setBackground(putih).setFontColor(biru).setFontWeight('bold')
+    .setHorizontalAlignment('center');
+  sh.getRange(h + 1, 3, 1, 1).setValue('NILAI')
+    .setBackground(putih).setFontColor(biru).setFontWeight('bold')
+    .setHorizontalAlignment('center');
+
+  var label = [
+    'Jumlah Baris',
+    'Total Hasil Rebag (Koli)',
+    'Total Kuantum Hasil Rebag (KG)',
+    'Total Koli per Hari',
+    'Total Kuantum per Hari (KG)'
+  ];
+  var rumus = [
+    '=COUNTA(B' + BARIS_DATA_AWAL + ':B' + akhirData + ')',
+    '=IFERROR(INDEX(C' + BARIS_DATA_AWAL + ':C' + akhirData + ',' +
+      'COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0)',
+    '=C' + (h + 3) + '*10',
+    '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')',
+    '=SUM(F' + BARIS_DATA_AWAL + ':F' + akhirData + ')'
+  ];
+  for (var i = 0; i < label.length; i++) {
+    var baris = h + 2 + i;
+    sh.getRange(baris, 1, 1, 2).merge().setValue(label[i])
+      .setBackground(i % 2 ? kuning : putih)
+      .setWrap(true).setVerticalAlignment('middle')
+      .setFontWeight('bold').setFontColor(biru)
+      .setHorizontalAlignment('left');
+    sh.getRange(baris, 3, 1, 1).setFormula(rumus[i])
+      .setBackground(i % 2 ? kuning : putih)
+      .setNumberFormat('#,##0').setFontColor(biru)
+      .setHorizontalAlignment('right');
+    sh.setRowHeight(baris, 32);
+  }
+
+  sh.getRange(h, 1, 7, 3).setBorder(
+    true, true, true, true, true, true, '#D6B656', gaya);
+
+  sh.getRange('A2').setFormula(
+    '="Total Hasil Rebag: "&TEXT(IFERROR(INDEX(C' + BARIS_DATA_AWAL + ':C' +
+    akhirData + ',COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0),"#,##0")' +
+    '&" KOLI | Total Kuantum: "&TEXT(SUM(F' + BARIS_DATA_AWAL + ':F' +
+    akhirData + '),"#,##0")&" KG"'
+  ).setFontWeight('bold').setFontColor(biru).setHorizontalAlignment('center');
+}
+
+/** Rekap total rebag per tanggal (I:L). */
+function _tulisRekapTanggal(sh, akhirData) {
+  if (akhirData < BARIS_DATA_AWAL) return;
+  var biru = '#1F3A5F';
+  var muda = '#DCE6F1';
+  var kuning = '#FFF2CC';
+  var gaya = SpreadsheetApp.BorderStyle.SOLID;
+
+  // Validation lama di J2 (dari tabel sebelum digeser) harus dihapus.
+  sh.getRange('J2').setDataValidation(null);
+  sh.getRange(1, 8, 20, 5).clear(); // H:L, termasuk tabel lama di H:K
+  sh.setColumnWidth(9, 115);
+  sh.setColumnWidth(10, 130);
+  sh.setColumnWidth(11, 110);
+  sh.setColumnWidth(12, 110);
+
+  sh.getRange(1, 9, 1, 4).merge()
+    .setValue('   REKAP HASIL REBAG PER TANGGAL')
+    .setBackground(muda).setFontColor(biru)
+    .setFontWeight('bold').setHorizontalAlignment('left');
+  sh.getRange(2, 9, 1, 4).setValues([[
+    'Tanggal', 'Jumlah Tumpukan', 'Total Koli', 'Kuantum'
+  ]]).setBackground(muda).setFontColor(biru)
+    .setFontWeight('bold').setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+
+  var tanggalUnik = [];
+  var kolomB = sh.getRange(BARIS_DATA_AWAL, 2, akhirData - BARIS_DATA_AWAL + 1, 1).getValues();
+  for (var t = 0; t < kolomB.length; t++) {
+    var val = _tanggal(kolomB[t][0]);
+    if (val && tanggalUnik.indexOf(val) < 0) tanggalUnik.push(val);
+  }
+  if (tanggalUnik.length > 18) tanggalUnik = tanggalUnik.slice(0, 18);
+
+  tanggalUnik.forEach(function (nama, i) {
+    var r = 3 + i;
+    var latar = i % 2 ? kuning : '#FFFFFF';
+    sh.getRange(r, 9, 1, 4).setNumberFormat('@').setValues([[
+      nama,
+      '=COUNTIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
+      '=SUMIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r +
+        ',$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ')',
+      '=K' + r + '*10'
+    ]]).setBackground(latar).setFontColor(biru)
+      .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+    sh.getRange(r, 11, 1, 2).setNumberFormat('#,##0');
+  });
+}
+
+/** Tabel jumlah tumpukan harian per lokasi dengan dropdown tanggal (N1:Q21). */
+function _tulisTumpukan(sh, akhirData) {
+  if (akhirData < BARIS_DATA_AWAL) return;
+  var pilihanSebelumnya = _tanggal(sh.getRange(2, 14).getValue());
+  var biru = '#1F3A5F';
+  var muda = '#DCE6F1';
+  var kuning = '#FFF2CC';
+  var gaya = SpreadsheetApp.BorderStyle.SOLID;
+
+  // Validation lama di N2 (dropdown sebelum digeser) harus dihapus.
+  sh.getRange('N2').setDataValidation(null);
+  sh.getRange(1, 13, 22, 8).clear(); // M..T
+  sh.getRange(46, 1, 18, 5).clear();
+
+  sh.setColumnWidth(14, 130);
+  sh.setColumnWidth(15, 130);
+  sh.setColumnWidth(16, 130);
+  sh.setColumnWidth(17, 130);
+  sh.setColumnWidth(19, 110);
+  sh.setColumnWidth(20, 110);
+  sh.hideColumns(19); // S sumber dropdown
+  sh.hideColumns(20); // T pembantu akumulasi
+
+  var tanggalUnik = [];
+  var kolomB = sh.getRange(BARIS_DATA_AWAL, 2, akhirData - BARIS_DATA_AWAL + 1, 1).getValues();
+  for (var t = 0; t < kolomB.length; t++) {
+    var val = _tanggal(kolomB[t][0]);
+    if (val && tanggalUnik.indexOf(val) < 0) tanggalUnik.push(val);
+  }
+  if (tanggalUnik.length > 19) tanggalUnik = tanggalUnik.slice(0, 19);
+
+  // T5:T<akhir> berisi yyyymmdd agar akumulasi bisa dibandingkan.
+  var angkaTanggal = [];
+  for (var s = 0; s < kolomB.length; s++) {
+    var vt = _tanggal(kolomB[s][0]).split('-');
+    angkaTanggal.push([vt.length === 3
+      ? Number(vt[2]) * 10000 + Number(vt[1]) * 100 + Number(vt[0]) : 0]);
+  }
+  sh.getRange(BARIS_DATA_AWAL, 20, angkaTanggal.length, 1).setValues(angkaTanggal);
+
+  if (tanggalUnik.length) {
+    sh.getRange(2, 19, tanggalUnik.length, 1)
+      .setNumberFormat('@')
+      .setValues(tanggalUnik.map(function (x) { return [x]; }));
+  }
+
+  sh.getRange(1, 14, 1, 4).merge()
+    .setValue('TOTAL TUMPUKAN HARI INI')
+    .setBackground(muda).setFontColor(biru)
+    .setFontWeight('bold').setHorizontalAlignment('center');
+
+  sh.getRange(2, 14).setValue('Tanggal')
+    .setFontColor(biru).setFontWeight('bold');
+  var selTanggal = sh.getRange(2, 15);
+  var pilihan = tanggalUnik.indexOf(pilihanSebelumnya) >= 0
+    ? pilihanSebelumnya
+    : (tanggalUnik.length ? tanggalUnik[tanggalUnik.length - 1] : '');
+  selTanggal.setNumberFormat('@')
+    .setFontColor(biru).setFontWeight('bold')
+    .setValue(pilihan);
+  if (tanggalUnik.length) {
+    var aturan = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(sh.getRange(2, 19, tanggalUnik.length, 1), true)
+      .setAllowInvalid(false)
+      .build();
+    selTanggal.setDataValidation(aturan);
+  }
+  sh.getRange(2, 20).setFormula(
+    '=INDEX($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData +
+    ',MATCH($O$2,$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',0))'
+  ).setNumberFormat('0');
+
+  sh.getRange(3, 14, 1, 4).setValues([[
+    'Lokasi', 'Jumlah Tumpukan', 'Total Koli', 'Kuantum'
+  ]]).setBackground(muda).setFontColor(biru)
+    .setFontWeight('bold').setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+
+  var daftarLokasi = [];
+  ['A','B','C','D'].forEach(function (h) {
+    for (var n = 1; n <= 4; n++) {
+      daftarLokasi.push(h + ('0' + n).slice(-2) + '.1.1');
+    }
+  });
+
+  daftarLokasi.forEach(function (nama, i) {
+    var r = 4 + i;
+    var latar = i % 2 ? kuning : '#FFFFFF';
+    sh.getRange(r, 14, 1, 4).setValues([[
+      nama,
+      '=COUNTIFS($G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$N' + r +
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$O$2)',
+      '=SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
+        ',$G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$N' + r +
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$O$2)',
+      '=P' + r + '*10'
+    ]]).setBackground(latar).setFontColor(biru)
+      .setNumberFormat('#,##0')
+      .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+    sh.getRange(r, 15, 1, 3).setHorizontalAlignment('right');
+    sh.getRange(r, 14).setHorizontalAlignment('left');
+  });
+
+  var totalBaris = [
+    ['TOTAL HARI INI',
+      '=SUM(O4:O19)', '=SUM(P4:P19)', '=P20*10'],
+    ['TOTAL SAMPAI TANGGAL INI',
+      '=COUNTIFS($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData + ',"<="&$T$2' +
+        ',$T$' + BARIS_DATA_AWAL + ':$T$' + akhirData + ',"' + '>0' + '")',
+      '=SUMIF($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData +
+        ',"<="&$T$2,$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ')',
+      '=P21*10']
+  ];
+  totalBaris.forEach(function (baris, i) {
+    var r = 20 + i;
+    sh.getRange(r, 14, 1, 4).setValues([baris])
+      .setBackground(muda).setFontColor(biru).setFontWeight('bold')
+      .setHorizontalAlignment('right')
+      .setNumberFormat('#,##0')
+      .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+    sh.getRange(r, 14).setHorizontalAlignment('left');
+  });
+}
+
+/** Segarkan ringkasan tanpa mengubah data. */
+function _refreshRingkasan(sh) {
+  var kolA = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues();
+  var ring = 0;
+  for (var i = 0; i < kolA.length; i++) {
+    if (String(kolA[i][0] || '').toUpperCase().indexOf('RINGKASAN') === 0) {
+      ring = i + 1;
+      break;
+    }
+  }
+  if (ring && ring < RINGKASAN) {
+    sh.insertRowsBefore(ring, RINGKASAN - ring);
+    ring = RINGKASAN;
+  }
+  if (!ring) ring = RINGKASAN;
+
+  // Baris sisipan mewarisi format biru dari baris atas -> paksa putih & tanpa border
+  sh.getRange(BARIS_DATA_AWAL, 1, ring - BARIS_DATA_AWAL, JUMLAH_KOLOM)
+    .setBackground('#ffffff')
+    .setFontColor('#000000');
+  sh.getRange(BARIS_DATA_AWAL, 2, ring - BARIS_DATA_AWAL, 1)
+    .setNumberFormat('@');
+  if (ring > BARIS_DATA_AKHIR + 1) {
+    sh.getRange(BARIS_DATA_AKHIR + 1, 1, ring - BARIS_DATA_AKHIR - 1, JUMLAH_KOLOM)
+      .setBorder(false, false, false, false, false, false, null,
+        SpreadsheetApp.BorderStyle.SOLID);
+  }
+  sh.getRange(ring, 1, 12, JUMLAH_KOLOM).clear();
+  _tulisRingkasan(sh, ring);
+  _tulisRekapTanggal(sh, ring - 1);
+  _tulisTumpukan(sh, ring - 1);
+  sh.hideColumns(19);
+  sh.hideColumns(20);
+}
+
+function _teks(x) {
+  return String(x === null || x === undefined ? '' : x).trim();
+}
+
+/** Samakan semua bentuk tanggal ke dd-MM-yyyy supaya cocok dengan aplikasi. */
+function _tanggal(x) {
+  if (Object.prototype.toString.call(x) === '[object Date]') {
+    return _dua(x.getDate()) + '-' + _dua(x.getMonth() + 1) + '-' + x.getFullYear();
+  }
+  var s = _teks(x);
+  if (!s) return '';
+  var bulan = {
+    Jan: 1, Feb: 2, Mar: 3, Apr: 4, Mei: 5, Jun: 6,
+    Jul: 7, Agu: 8, Sep: 9, Okt: 10, Nov: 11, Des: 12,
+    January: 1, February: 2, March: 3, April: 4, May: 5, June: 6,
+    July: 7, August: 8, September: 9, October: 10, November: 11, December: 12
+  };
+  // "Thu Feb 12 2026 16:00:00 GMT+0800 ..."
+  var m = s.match(/^[A-Za-z]{3}\s+([A-Za-z]{3,9})\s+(\d{1,2})\s+(\d{4})/);
+  if (m && bulan[m[1]]) return _dua(m[2]) + '-' + _dua(bulan[m[1]]) + '-' + m[3];
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return _dua(m[3]) + '-' + _dua(m[2]) + '-' + m[1];
+  m = s.match(/^(\d{1,2})[\/](\d{1,2})[\/](\d{4})$/);
+  if (m) return _dua(m[1]) + '-' + _dua(m[2]) + '-' + m[3];
+  m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (m) return _dua(m[1]) + '-' + _dua(m[2]) + '-' + m[3];
+  return s;
+}
+
+function _dua(n) {
+  return ('0' + n).slice(-2);
+}
+
+function _angka(x) {
+  var n = Number(_teks(x).replace(/\./g, '').replace(',', '.'));
+  return isNaN(n) ? 0 : n;
+}
+
+function _rapih(n) {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function _barisNormal(r) {
+  var x = Array.isArray(r) ? r.slice() : [];
+  for (var i = 0; i < JUMLAH_KOLOM; i++) {
+    if (x[i] === undefined || x[i] === null) x[i] = '';
+  }
+  return [
+    _angka(x[0]), _tanggal(x[1]), _angka(x[2]), _angka(x[3]),
+    _angka(x[4]), _angka(x[5]), _teks(x[6])
+  ];
+}
+
+function _sama(a, b) {
+  var x = _barisNormal(a);
+  var y = _barisNormal(b);
+  for (var i = 0; i < JUMLAH_KOLOM; i++) {
+    if (x[i] !== y[i]) return false;
+  }
+  return true;
+}
+
+function _out(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
