@@ -1,0 +1,43 @@
+package id.cctv.rebag
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RebagModeTest {
+    @Test fun kunciModeDefaultBanpang() {
+        assertEquals("banpang", RebagMode.key(null))
+        assertEquals("banpang", RebagMode.key("aneh"))
+        assertEquals("sphp", RebagMode.key("SPHP"))
+    }
+
+    @Test fun kunciPrefsBerbedaTiapMode() {
+        assertEquals("rows_banpang", RebagMode.rowsKey("banpang"))
+        assertEquals("rows_sphp", RebagMode.rowsKey("sphp"))
+        assertEquals("sheet_sphp", RebagMode.sheetKey("sphp"))
+        assertEquals("sid_sphp", RebagMode.sidKey("sphp"))
+        assertEquals("sheetNames_banpang", RebagMode.sheetNamesKey("banpang"))
+        assertEquals("sheetNames_sphp", RebagMode.sheetNamesKey("sphp"))
+    }
+
+    @Test fun barisLamaHanyaUntukBanpang() {
+        assertEquals("[]", RebagMode.rowsAwal("sphp", "[1]"))
+        assertEquals("[1]", RebagMode.rowsAwal("banpang", "[1]"))
+        assertEquals("[]", RebagMode.rowsAwal("banpang", null))
+    }
+
+    @Test fun tabAwalSphp() {
+        assertEquals("REBAG SPHP", RebagMode.sheetAwal("sphp", "REBAG HARIAN"))
+        assertEquals("REBAG HARIAN", RebagMode.sheetAwal("banpang", "REBAG HARIAN"))
+    }
+
+    @Test fun idSphpKosongTidakJatuhKeFileBanpang() {
+        assertEquals("", RebagMode.spreadsheetId("sphp", "  ", "ID_LAMA"))
+        assertEquals("ID_BARU", RebagMode.spreadsheetId("sphp", " ID_BARU ", "ID_LAMA"))
+        assertEquals("ID_LAMA", RebagMode.spreadsheetId("banpang", "ID_BARU", "ID_LAMA"))
+    }
+
+    @Test fun labelMenu() {
+        assertEquals("Rebag Banpang", RebagMode.label("banpang"))
+        assertEquals("Rebag SPHP", RebagMode.label("sphp"))
+    }
+}
