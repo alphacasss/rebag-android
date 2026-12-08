@@ -197,7 +197,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheetLewatApi(nama: String) {
-        sheetsManager.buatSheet(nama) { berhasil, pesan ->
+        sheetsManager.buatSheet(SheetTemplate.SPREADSHEET_ID, nama) { berhasil, pesan ->
             if (berhasil) {
                 val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
                     .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
@@ -246,7 +246,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun jalankanHapusSheet(nama: String, sisa: List<String>) {
-        sheetsManager.hapusSheet(nama) { berhasil, pesan ->
+        sheetsManager.hapusSheet(SheetTemplate.SPREADSHEET_ID, nama) { berhasil, pesan ->
             if (berhasil) {
                 val sisaSekarang = daftarSheetPrefs().filter { it != nama }.ifEmpty { sisa }
                 val editor = prefs.edit().putString("sheetNames", sisaSekarang.joinToString(","))
