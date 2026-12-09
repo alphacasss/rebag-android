@@ -19,11 +19,18 @@ object RebagMode {
 
     fun sheetNamesKey(mode: String): String = "sheetNames_${key(mode)}"
 
+    fun draftKey(mode: String): String = "draft_${key(mode)}"
+
     fun rowsAwal(mode: String, lama: String?): String =
         if (key(mode) == BANPANG) lama ?: "[]" else "[]"
 
-    fun sheetAwal(mode: String, lama: String?): String =
-        if (key(mode) == BANPANG) lama ?: "REBAG HARIAN" else SPHP_TAB
+    fun sheetAwal(mode: String, lama: String?): String {
+        val bersih = lama?.trim()?.takeIf { it.isNotEmpty() }
+        return if (key(mode) == BANPANG) bersih ?: "REBAG HARIAN" else SPHP_TAB
+    }
+
+    fun sheetTersimpan(mode: String, tersimpan: String?, lama: String?): String =
+        tersimpan?.trim()?.takeIf { it.isNotEmpty() } ?: sheetAwal(mode, lama)
 
     fun spreadsheetId(mode: String, tersimpan: String?, lama: String): String =
         if (key(mode) == BANPANG) lama

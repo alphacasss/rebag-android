@@ -40,4 +40,21 @@ class RebagModeTest {
         assertEquals("Rebag Banpang", RebagMode.label("banpang"))
         assertEquals("Rebag SPHP", RebagMode.label("sphp"))
     }
+
+    @Test fun sheetAwalTolakNamaKosong() {
+        assertEquals("REBAG SPHP", RebagMode.sheetAwal("sphp", "  "))
+        assertEquals("REBAG HARIAN", RebagMode.sheetAwal("banpang", "  "))
+    }
+
+    @Test fun sheetTersimpanMemakaiDefaultBilaKosong() {
+        assertEquals("REBAG SPHP",
+            RebagMode.sheetTersimpan("sphp", "  ", "REBAG HARIAN"))
+        assertEquals("ADAT",
+            RebagMode.sheetTersimpan("sphp", " ADAT ", null))
+    }
+
+    @Test fun kunciDraftBerbedaTiapMode() {
+        assertEquals("draft_banpang", RebagMode.draftKey("banpang"))
+        assertEquals("draft_sphp", RebagMode.draftKey("sphp"))
+    }
 }

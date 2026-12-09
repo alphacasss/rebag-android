@@ -69,15 +69,16 @@ class SettingsActivity : Activity() {
         }
         card.addView(urlEdit)
 
-        card.addView(Ui.label(this, "ID Spreadsheet Banpang"))
+        card.addView(Ui.label(this, "ID Spreadsheet Banpang (file lama)"))
         sidBanpangEdit = EditText(this).apply {
-            hint = "ID spreadsheet Google"
             setText(prefs.getString(RebagMode.sidKey(RebagMode.BANPANG), null)
                 ?: SheetTemplate.SPREADSHEET_ID)
             setSingleLine(true)
             textSize = 14f
+            isEnabled = false
         }
         card.addView(sidBanpangEdit)
+        card.addView(Ui.hint(this, "Banpang selalu memakai file bawaan. Hanya SPHP yang bisa diganti."))
         card.addView(Ui.label(this, "ID Spreadsheet SPHP"))
         sidSphpEdit = EditText(this).apply {
             hint = "ID spreadsheet Google"
@@ -194,9 +195,11 @@ class SettingsActivity : Activity() {
                 (prefs.getString("sheetNames", null) ?: "REBAG HARIAN")
             else RebagMode.SPHP_TAB
 
-    private fun tabAktif(): String =
-        prefs.getString(RebagMode.sheetKey(mode), null)
-            ?: RebagMode.sheetAwal(mode, prefs.getString("sheetName", "REBAG HARIAN"))
+    private fun tabAktif(): String = RebagMode.sheetTersimpan(
+        mode,
+        prefs.getString(RebagMode.sheetKey(mode), null),
+        prefs.getString("sheetName", "REBAG HARIAN")
+    )
 
     private fun sidAktif(): String = SheetsManager.idSheet(
         mode, prefs.getString(RebagMode.sidKey(mode), ""), SheetTemplate.SPREADSHEET_ID
@@ -214,16 +217,24 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, "URL Web App harus https://", Toast.LENGTH_SHORT).show()
             return
         }
+        val tabBaru = etSheetBaru.text.toString().trim()
+        if (tabBaru.isNotBlank()) {
+            if (mode == RebagMode.BANPANG) tabBanpangEdit.setText(tabBaru)
+            else tabSphpEdit.setText(tabBaru)
+        }
         prefs.edit()
             .putString("url", url)
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
             .putString(RebagMode.sidKey(RebagMode.SPHP), sidSphpEdit.text.toString().trim())
-            .putString(RebagMode.sheetKey(RebagMode.BANPANG), tabBanpangEdit.text.toString().trim())
-            .putString(RebagMode.sheetKey(RebagMode.SPHP), tabSphpEdit.text.toString().trim())
-            .putString(RebagMode.sheetKey(mode),
-                etSheetBaru.text.toString().trim().ifBlank { tabAktif() })
+            .putString(RebagMode.sheetKey(RebagMode.BANPANG),
+                tabBanpangEdit.text.toString().trim().ifBlank {
+                    RebagMode.sheetAwal(RebagMode.BANPANG,
+                        prefs.getString("sheetName", "REBAG HARIAN"))
+                })
+            .putString(RebagMode.sheetKey(RebagMode.SPHP),
+                tabSphpEdit.text.toString().trim().ifBlank { RebagMode.SPHP_TAB })
             .apply()
         Toast.makeText(this, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
     }
