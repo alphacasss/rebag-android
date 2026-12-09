@@ -65,4 +65,16 @@ class RebagModeTest {
     @Test fun pengaliSphpLima() {
         assertEquals(5, RebagMode.pengali("sphp"))
     }
+
+    @Test fun sheetIdDariLinkMengambilId() {
+        assertEquals("ID_SAYA", RebagMode.sheetIdDariLink(
+            "https://docs.google.com/spreadsheets/d/ID_SAYA/edit?gid=1#gid=1"))
+    }
+
+    @Test fun sheetIdDariLinkMentahDanQuery() {
+        assertEquals("ID_SAYA", RebagMode.sheetIdDariLink("  ID_SAYA  "))
+        assertEquals("ID_SAYA", RebagMode.sheetIdDariLink(
+            "https://docs.google.com/spreadsheets/d/ID_SAYA/edit?usp=sharing"))
+        assertEquals("", RebagMode.sheetIdDariLink("  "))
+    }
 }

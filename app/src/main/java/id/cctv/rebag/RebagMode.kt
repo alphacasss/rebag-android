@@ -1,6 +1,8 @@
 package id.cctv.rebag
 
 object RebagMode {
+    private val ID_DARI_LINK = Regex("/spreadsheets/d/([A-Za-z0-9_-]+)")
+
     const val BANPANG = "banpang"
     const val SPHP = "sphp"
     const val SPHP_TAB = "REBAG SPHP"
@@ -22,6 +24,11 @@ object RebagMode {
     fun draftKey(mode: String): String = "draft_${key(mode)}"
 
     fun pengali(mode: String): Int = if (key(mode) == SPHP) 5 else 10
+
+    fun sheetIdDariLink(teks: String?): String {
+        val t = teks?.trim().orEmpty()
+        return ID_DARI_LINK.find(t)?.groupValues?.get(1) ?: t
+    }
 
     fun rowsAwal(mode: String, lama: String?): String =
         if (key(mode) == BANPANG) lama ?: "[]" else "[]"
