@@ -82,7 +82,8 @@ class SettingsActivity : Activity() {
         card.addView(Ui.label(this, "ID Spreadsheet SPHP"))
         sidSphpEdit = EditText(this).apply {
             hint = "ID spreadsheet Google"
-            setText(prefs.getString(RebagMode.sidKey(RebagMode.SPHP), "") ?: "")
+            setText(prefs.getString(RebagMode.sidKey(RebagMode.SPHP), null)
+                ?: SheetTemplate.SPREADSHEET_ID_SPHP)
             setSingleLine(true)
             textSize = 14f
         }
@@ -202,7 +203,8 @@ class SettingsActivity : Activity() {
     )
 
     private fun sidAktif(): String = SheetsManager.idSheet(
-        mode, prefs.getString(RebagMode.sidKey(mode), ""), SheetTemplate.SPREADSHEET_ID
+        mode, prefs.getString(RebagMode.sidKey(mode), SheetTemplate.SPREADSHEET_ID_SPHP),
+        SheetTemplate.SPREADSHEET_ID
     )
 
     private fun mintaSid(): Boolean {

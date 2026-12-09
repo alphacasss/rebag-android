@@ -749,7 +749,8 @@ class MainActivity : Activity() {
         }
         val requestMode = RebagMode.key(mode)
         val sid = SheetsManager.idSheet(
-            requestMode, prefs.getString(RebagMode.sidKey(requestMode), ""),
+            requestMode,
+            prefs.getString(RebagMode.sidKey(requestMode), SheetTemplate.SPREADSHEET_ID_SPHP),
             SheetTemplate.SPREADSHEET_ID
         )
         if (sid.isBlank()) {
