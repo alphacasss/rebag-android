@@ -1,6 +1,7 @@
 package id.cctv.rebag
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,12 @@ class SheetTemplateTest {
     @Test fun adaRumusA2() {
         val teks = SheetTemplate.requestFormat(0).joinToString(" ") { it.toString() }
         assertTrue(teks.contains("TEXT(IFERROR(INDEX(C5:C5"))
+    }
+
+    @Test fun rumusRingkasanMemakaiPengali() {
+        val teks = SheetTemplate.requestFormat(0, 5).joinToString(" ") { it.toString() }
+        assertTrue(teks.contains("=C41*5"))
+        assertFalse(teks.contains("=C41*10"))
     }
 
     @Test fun semuaRequestMenujuSheetIdYangDiberikan() {

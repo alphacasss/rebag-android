@@ -279,7 +279,7 @@ class SettingsActivity : Activity() {
 
     private fun buatSheetLewatApi(nama: String) {
         if (!mintaSid()) return
-        sheetsManager.buatSheet(sidAktif(), nama) { berhasil, pesan ->
+        sheetsManager.buatSheet(sidAktif(), nama, RebagMode.pengali(mode)) { berhasil, pesan ->
             if (berhasil) {
                 val daftar = daftarTabPrefs()
                     .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
