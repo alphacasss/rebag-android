@@ -57,4 +57,12 @@ class RebagModeTest {
         assertEquals("draft_banpang", RebagMode.draftKey("banpang"))
         assertEquals("draft_sphp", RebagMode.draftKey("sphp"))
     }
+
+    @Test fun pengaliBanpangSepuluh() {
+        assertEquals(10, RebagMode.pengali("banpang"))
+    }
+
+    @Test fun pengaliSphpLima() {
+        assertEquals(5, RebagMode.pengali("sphp"))
+    }
 }
