@@ -23,9 +23,9 @@ function _pengali(v) {
 }
 var TOKEN = '***';
 
-var APP_VERSION = 16;
-var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v16.0/RebagHarian-v16.0.apk';
-var CATATAN_UPDATE = 'Versi 16.0: dua file sheet terpisah, Banpang x10, SPHP x5.';
+var APP_VERSION = 17;
+var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v17.0/RebagHarian-v17.0.apk';
+var CATATAN_UPDATE = 'Versi 17.0: link sheet per user, tabel otomatis, Banpang x10, SPHP x5.';
 
 var HEADER = [
   'No', 'Tanggal', 'Total Hasil Rebag', 'Kuantum',
@@ -76,7 +76,7 @@ function doPost(e) {
     }
 
     var aksi = body.action || 'tambah';
-    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat') {
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab') {
       return _out({ ok: false, error: 'Tidak ada baris' });
     }
 
@@ -93,6 +93,19 @@ function doPost(e) {
 
     var pengali = _pengali(body.pengali);
     var ss = _bukaSS(body.spreadsheetId);
+
+    // Hapus tab tanpa membuat/format tab yang akan dihapus.
+    if (aksi === 'hapusTab') {
+      var namaHapus = body.sheet || body.namaTab || '';
+      var shHapus = ss.getSheetByName(namaHapus);
+      if (!shHapus) return _out({ ok: false, error: 'Tab tidak ditemukan: ' + namaHapus });
+      if (ss.getSheets().length <= 1) {
+        return _out({ ok: false, error: 'Tidak bisa menghapus satu-satunya tab.' });
+      }
+      ss.deleteSheet(shHapus);
+      return _out({ ok: true, action: 'hapusTab', sheet: namaHapus });
+    }
+
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
     var ringData = _cariRingkasan(sh);
 
@@ -730,14 +743,15 @@ function _tulisTumpukan(sh, akhirData, pengali) {
     .setFontWeight('bold').setHorizontalAlignment('center')
     .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
 
-  var daftarLokasi = [];
-  ['A','B','C','D'].forEach(function (h) {
-    for (var n = 1; n <= 4; n++) {
-      daftarLokasi.push(h + ('0' + n).slice(-2) + '.1.1');
-    }
-  });
+  var lokasiUnik = [];
+  var kolomG = sh.getRange(BARIS_DATA_AWAL, 7, akhirData - BARIS_DATA_AWAL + 1, 1).getValues();
+  for (var g = 0; g < kolomG.length; g++) {
+    var loc = _teks(kolomG[g][0]);
+    if (loc && lokasiUnik.indexOf(loc) < 0) lokasiUnik.push(loc);
+  }
+  sh.getRange(4, 14, 18, 4).clear(); // N4:Q21 — hapus tabel lama
 
-  daftarLokasi.forEach(function (nama, i) {
+  lokasiUnik.forEach(function (nama, i) {
     var r = 4 + i;
     var latar = i % 2 ? kuning : '#FFFFFF';
     sh.getRange(r, 14, 1, 4).setValues([[
@@ -755,18 +769,21 @@ function _tulisTumpukan(sh, akhirData, pengali) {
     sh.getRange(r, 14).setHorizontalAlignment('left');
   });
 
+  var akhirLok = Math.max(4, 3 + lokasiUnik.length);
+  var total1 = 4 + lokasiUnik.length;
   var totalBaris = [
     ['TOTAL HARI INI',
-      '=SUM(O4:O19)', '=SUM(P4:P19)', '=P20*' + pengali],
+      '=SUM(O4:O' + akhirLok + ')', '=SUM(P4:P' + akhirLok + ')',
+      '=P' + total1 + '*' + pengali],
     ['TOTAL SAMPAI TANGGAL INI',
       '=COUNTIFS($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData + ',"<="&$T$2' +
         ',$T$' + BARIS_DATA_AWAL + ':$T$' + akhirData + ',"' + '>0' + '")',
       '=SUMIF($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData +
         ',"<="&$T$2,$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ')',
-      '=P21*' + pengali]
+      '=P' + (total1 + 1) + '*' + pengali]
   ];
   totalBaris.forEach(function (baris, i) {
-    var r = 20 + i;
+    var r = total1 + i;
     sh.getRange(r, 14, 1, 4).setValues([baris])
       .setBackground(muda).setFontColor(biru).setFontWeight('bold')
       .setHorizontalAlignment('right')
