@@ -25,6 +25,7 @@ import com.google.api.services.sheets.v4.model.UpdateSheetPropertiesRequest
 object SheetTemplate {
 
     const val SPREADSHEET_ID = "17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI"
+    const val SPREADSHEET_ID_SPHP = "1PfFkOneS_AjAKvyaK8Ep_-85kxZwkhdAQPnaSEChbjE"
     const val SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 
     val HEADER = listOf(
@@ -43,10 +44,10 @@ object SheetTemplate {
         "Total Kuantum per Hari (KG)"
     )
 
-    private val RUMUS_RINGKASAN = listOf(
+    private fun rumusRingkasan(pengali: Int) = listOf(
         "=COUNTA(B$AKHIR_DATA:B$AKHIR_DATA)",
         "=IFERROR(INDEX(C$AKHIR_DATA:C$AKHIR_DATA,COUNTA(C$AKHIR_DATA:C$AKHIR_DATA)),0)",
-        "=C${RINGKASAN + 3}*10",
+        "=C${RINGKASAN + 3}*$pengali",
         "=SUM(E$AKHIR_DATA:E$AKHIR_DATA)",
         "=SUM(F$AKHIR_DATA:F$AKHIR_DATA)"
     )
@@ -63,7 +64,7 @@ object SheetTemplate {
         )
     )
 
-    fun requestFormat(sheetId: Int): List<Request> {
+    fun requestFormat(sheetId: Int, pengali: Int = 10): List<Request> {
         val out = mutableListOf<Request>()
 
         // Baris 1–3
@@ -155,7 +156,7 @@ object SheetTemplate {
                 .setTextFormat(teks("#1F3A5F"))
                 .setHorizontalAlignment("RIGHT")
                 .setNumberFormat(angka())
-            out += rumus(sheetId, baris, 2, RUMUS_RINGKASAN[i], formatNilai)
+            out += rumus(sheetId, baris, 2, rumusRingkasan(pengali)[i], formatNilai)
             out += Request().setUpdateDimensionProperties(
                 UpdateDimensionPropertiesRequest()
                     .setRange(DimensionRange()

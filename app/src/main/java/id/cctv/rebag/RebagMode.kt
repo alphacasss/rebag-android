@@ -21,6 +21,8 @@ object RebagMode {
 
     fun draftKey(mode: String): String = "draft_${key(mode)}"
 
+    fun pengali(mode: String): Int = if (key(mode) == SPHP) 5 else 10
+
     fun rowsAwal(mode: String, lama: String?): String =
         if (key(mode) == BANPANG) lama ?: "[]" else "[]"
 

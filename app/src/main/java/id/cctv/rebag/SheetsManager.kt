@@ -49,7 +49,10 @@ class SheetsManager(private val activity: Activity) {
         return GoogleSignIn.getClient(activity, opsi).signInIntent
     }
 
-    fun buatSheet(spreadsheetId: String, nama: String, selesai: (Boolean, String) -> Unit) {
+    fun buatSheet(
+        spreadsheetId: String, nama: String, pengali: Int,
+        selesai: (Boolean, String) -> Unit
+    ) {
         val akun = akunMasuk()
         if (akun == null) {
             selesai(false, "Login Google dulu untuk membuat sheet.")
@@ -85,7 +88,7 @@ class SheetsManager(private val activity: Activity) {
                 sheets.spreadsheets().batchUpdate(
                     spreadsheetId,
                     BatchUpdateSpreadsheetRequest()
-                        .setRequests(SheetTemplate.requestFormat(sheetId))
+                        .setRequests(SheetTemplate.requestFormat(sheetId, pengali))
                 ).execute()
 
                 activity.runOnUiThread { selesai(true, "") }
