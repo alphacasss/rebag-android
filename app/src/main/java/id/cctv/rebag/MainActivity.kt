@@ -34,6 +34,9 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("rebag", Context.MODE_PRIVATE) }
     private var rows = JSONArray()
     private var tanggal = hariIni()
+    private var mode = RebagMode.BANPANG
+    private lateinit var btnBanpang: Button
+    private lateinit var btnSphp: Button
 
     private lateinit var statusText: TextView
     private lateinit var statTotal: TextView
@@ -120,6 +123,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "Rebag Harian"
+        mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -174,6 +178,20 @@ class MainActivity : Activity() {
         root.addView(header, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(this@MainActivity, 12f) })
+
+        // Pemilih mode: dua file Google Sheet yang berbeda
+        val modeRow = Ui.row(this,
+            Ui.button(this, RebagMode.label(RebagMode.BANPANG), true) {
+                gantiMode(RebagMode.BANPANG)
+            }.also { btnBanpang = it },
+            Ui.button(this, RebagMode.label(RebagMode.SPHP), false) {
+                gantiMode(RebagMode.SPHP)
+            }.also { btnSphp = it }
+        )
+        root.addView(modeRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(this@MainActivity, 12f) })
+        updateModeUi()
 
         // Status
         val statusCard = Ui.card(this).apply {
@@ -282,13 +300,74 @@ class MainActivity : Activity() {
         daftar.addView(daftarLayout)
         root.addView(daftar)
 
-        rows = JSONArray(prefs.getString("rows", "[]") ?: "[]")
+        rows = JSONArray(prefs.getString(RebagMode.rowsKey(mode), null)
+            ?: RebagMode.rowsAwal(mode, prefs.getString("rows", null)))
+        muatDraft()
         refresh()
         hitung()
 
         if (prefs.getBoolean("autoUpdate", true)) {
             UpdateManager(this).cek(false)
         }
+    }
+
+    private fun simpanDraft() {
+        val d = JSONObject()
+            .put("koli", koliEdit.text.toString())
+            .put("tanggal", tanggal)
+            .put("lokasi", lokasiSpinner.selectedItem.toString())
+        prefs.edit().putString(RebagMode.draftKey(mode), d.toString()).apply()
+    }
+
+    private fun muatDraft() {
+        val teks = prefs.getString(RebagMode.draftKey(mode), null)
+        if (teks.isNullOrBlank()) {
+            koliEdit.setText("")
+            tanggal = hariIni()
+            tanggalButton.text = tanggal
+            lokasiSpinner.setSelection(0)
+            return
+        }
+        try {
+            val d = JSONObject(teks)
+            koliEdit.setText(d.optString("koli", ""))
+            tanggal = d.optString("tanggal", hariIni())
+            tanggalButton.text = tanggal
+            val pos = LOKASI.indexOf(d.optString("lokasi", ""))
+            lokasiSpinner.setSelection(if (pos >= 0) pos else 0)
+        } catch (_: Exception) {
+            koliEdit.setText("")
+        }
+    }
+
+    private fun gantiMode(baru: String) {
+        val next = RebagMode.key(baru)
+        if (next == mode) return
+        prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
+        simpanDraft()
+        mode = next
+        prefs.edit().putString("mode", mode).apply()
+        rows = JSONArray(prefs.getString(RebagMode.rowsKey(mode), null)
+            ?: RebagMode.rowsAwal(mode, prefs.getString("rows", null)))
+        muatDraft()
+        refresh()
+        hitung()
+        updateModeUi()
+        statusText.text = "Mode: ${RebagMode.label(mode)}."
+    }
+
+    private fun updateModeUi() {
+        val banpangAktif = mode == RebagMode.BANPANG
+        btnBanpang.background = Ui.pressable(
+            if (banpangAktif) Ui.ACCENT else Ui.SURFACE, 10f,
+            if (banpangAktif) null else Ui.ACCENT
+        )
+        btnBanpang.setTextColor(if (banpangAktif) Color.WHITE else Ui.ACCENT_DARK)
+        btnSphp.background = Ui.pressable(
+            if (banpangAktif) Ui.SURFACE else Ui.ACCENT, 10f,
+            if (banpangAktif) Ui.ACCENT else null
+        )
+        btnSphp.setTextColor(if (banpangAktif) Ui.ACCENT_DARK else Color.WHITE)
     }
 
     private fun statCard(label: String): Pair<LinearLayout, TextView> {
@@ -382,12 +461,13 @@ class MainActivity : Activity() {
             .put(rapih(koli * 10))
             .put(lokasiSpinner.selectedItem.toString())
         rows.put(baris)
-        prefs.edit().putString("rows", rows.toString()).apply()
+        prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
         koliEdit.setText("")
+        simpanDraft()
         refresh()
         hitung()
 
-        post("tambah", JSONArray().put(baris)) { resp ->
+        post("tambah", JSONArray().put(baris)) { resp, _ ->
             statusText.text = if (resp.optBoolean("ok"))
                 "Terkirim ${resp.optInt("count")} baris ke sheet."
             else "Gagal: ${resp.optString("error")}"
@@ -395,12 +475,16 @@ class MainActivity : Activity() {
     }
 
     private fun tarik() {
-        post("baca", JSONArray()) { resp ->
+        post("baca", JSONArray()) { resp, reqMode ->
             if (!resp.optBoolean("ok")) {
-                statusText.text = "Gagal: ${resp.optString("error")}"
+                if (mode == reqMode) statusText.text = "Gagal: ${resp.optString("error")}"
                 return@post
             }
             val data = resp.optJSONArray("rows") ?: JSONArray()
+            // Response dari mode asal tidak boleh masuk ke mode yang sedang tampil.
+            val target = if (reqMode == mode) rows
+            else JSONArray(prefs.getString(RebagMode.rowsKey(reqMode), null)
+                ?: RebagMode.rowsAwal(reqMode, prefs.getString("rows", null)))
 
             var baru = 0
             for (i in 0 until data.length()) {
@@ -408,7 +492,7 @@ class MainActivity : Activity() {
                 if (b.length() < 7 || angka(b.optString(0)) == 0.0 ||
                     b.optString(6).trim().isEmpty()
                 ) continue
-                if (jumlahSama(rows, b) <= jumlahSamaSebelum(data, i, b)) {
+                if (jumlahSama(target, b) <= jumlahSamaSebelum(data, i, b)) {
                     val bNormal = JSONArray().apply {
                         put(b.optString(0))
                         put(normalisasiTanggal(b.optString(1)))
@@ -418,25 +502,28 @@ class MainActivity : Activity() {
                         put(b.optString(5))
                         put(b.optString(6))
                     }
-                    rows.put(bNormal)
+                    target.put(bNormal)
                     baru++
                 }
             }
             // Baris sheet yang baru ditarik menggantikan versi lokal yang basi,
             // supaya penjumlahan koli tidak dobol.
             val terakhir = LinkedHashMap<String, JSONArray>()
-            for (i in 0 until rows.length()) {
-                val b = rows.optJSONArray(i) ?: continue
+            for (i in 0 until target.length()) {
+                val b = target.optJSONArray(i) ?: continue
                 val kunci = b.optString(0).trim()
                 terakhir[kunci] = b
             }
-            while (rows.length() > 0) rows.remove(rows.length() - 1)
-            terakhir.values.forEach { rows.put(it) }
+            while (target.length() > 0) target.remove(target.length() - 1)
+            terakhir.values.forEach { target.put(it) }
 
-            prefs.edit().putString("rows", rows.toString()).apply()
-            refresh()
-            hitung()
-            statusText.text = "Ditarik $baru baris baru dari sheet."
+            prefs.edit().putString(RebagMode.rowsKey(reqMode), target.toString()).apply()
+            if (reqMode == mode) {
+                rows = target
+                refresh()
+                hitung()
+                statusText.text = "Ditarik $baru baris baru dari sheet."
+            }
         }
     }
 
@@ -610,13 +697,13 @@ class MainActivity : Activity() {
                     .put(lokasiDialog.selectedItem.toString())
                 rows.put(index, baru)
                 rehitungTotal()
-                prefs.edit().putString("rows", rows.toString()).apply()
+                prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                 refresh()
                 hitung()
                 statusText.text = "Baris diubah. Menyinkron ke sheet..."
                 post("edit", JSONArray(),
                     JSONObject().put("lama", lama).put("baru", baru)
-                ) { resp ->
+                ) { resp, _ ->
                     statusText.text = if (resp.optBoolean("ok"))
                         "Perubahan terkirim ke sheet."
                     else
@@ -635,10 +722,10 @@ class MainActivity : Activity() {
                 val b = rows.optJSONArray(index)
                 if (b != null) {
                     rows.remove(index)
-                    prefs.edit().putString("rows", rows.toString()).apply()
+                    prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                     refresh()
                     hitung()
-                    post("hapus", JSONArray().put(b)) { resp ->
+                    post("hapus", JSONArray().put(b)) { resp, _ ->
                         statusText.text = if (resp.optBoolean("ok"))
                             "${resp.optInt("count")} baris dihapus dari sheet."
                         else "Gagal hapus: ${resp.optString("error")}"
@@ -651,7 +738,7 @@ class MainActivity : Activity() {
 
     private fun post(
         action: String, data: JSONArray,
-        extra: JSONObject? = null, cb: (JSONObject) -> Unit
+        extra: JSONObject? = null, cb: (JSONObject, String) -> Unit
     ) {
         val url = prefs.getString("url", "")?.trim().orEmpty()
             .ifBlank { "https://script.google.com/macros/s/AKfycbxjOFDff84XTZWwwjoLyYuA-2aqQruuxdf8AdlVd4OhMgCYRlIrBGKsvzigCQ2k44lk/exec" }
@@ -660,11 +747,27 @@ class MainActivity : Activity() {
             Toast.makeText(this, "URL Web App belum diisi.", Toast.LENGTH_SHORT).show()
             return
         }
+        val requestMode = RebagMode.key(mode)
+        val sid = SheetsManager.idSheet(
+            requestMode, prefs.getString(RebagMode.sidKey(requestMode), ""),
+            SheetTemplate.SPREADSHEET_ID
+        )
+        if (sid.isBlank()) {
+            statusText.text = "Isi ID spreadsheet SPHP di Pengaturan."
+            Toast.makeText(this, "Isi ID spreadsheet SPHP di Pengaturan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val requestSheet = RebagMode.sheetTersimpan(
+            requestMode,
+            prefs.getString(RebagMode.sheetKey(requestMode), null),
+            prefs.getString("sheetName", "REBAG HARIAN")
+        )
         Thread {
             try {
                 val body = JSONObject().apply {
                     put("token", "bebas")
-                    put("sheet", prefs.getString("sheetName", "REBAG HARIAN"))
+                    put("sheet", requestSheet)
+                    put("spreadsheetId", sid)
                     put("action", action)
                     put("rows", data)
                     extra?.let { e ->
@@ -679,7 +782,7 @@ class MainActivity : Activity() {
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                runOnUiThread { cb(resp) }
+                runOnUiThread { cb(resp, requestMode) }
             } catch (e: Exception) {
                 runOnUiThread { statusText.text = "Error: ${e.message}" }
             }
@@ -694,12 +797,12 @@ class MainActivity : Activity() {
                 // Salin baris untuk dikirim ke sheet sebelum lokal dihapus
                 val semua = JSONArray(rows.toString())
                 rows = JSONArray()
-                prefs.edit().putString("rows", rows.toString()).apply()
+                prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                 refresh()
                 hitung()
                 statusText.text = "Data lokal dihapus. Menghapus dari sheet..."
                 // Aksi "hapus" didukung semua versi script; kirim semua baris
-                post("hapus", semua) { resp ->
+                post("hapus", semua) { resp, _ ->
                     statusText.text = if (resp.optBoolean("ok"))
                         "Data dihapus (${resp.optInt("count")} baris dari sheet)."
                     else "Data lokal dihapus. Sheet gagal: ${resp.optString("error")}"

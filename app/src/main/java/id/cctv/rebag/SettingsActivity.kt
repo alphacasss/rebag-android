@@ -28,6 +28,11 @@ class SettingsActivity : Activity() {
     private lateinit var sheetSpn: Spinner
     private lateinit var sheetsManager: SheetsManager
     private lateinit var akunHint: TextView
+    private lateinit var sidBanpangEdit: EditText
+    private lateinit var sidSphpEdit: EditText
+    private lateinit var tabBanpangEdit: EditText
+    private lateinit var tabSphpEdit: EditText
+    private var mode = RebagMode.BANPANG
     private var namaTertunda: String? = null
     private var loginUntukBuat = false
     private var hapusTertunda = false
@@ -37,6 +42,7 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         title = "Pengaturan"
         sheetsManager = SheetsManager(this)
+        mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -63,6 +69,25 @@ class SettingsActivity : Activity() {
         }
         card.addView(urlEdit)
 
+        card.addView(Ui.label(this, "ID Spreadsheet Banpang (file lama)"))
+        sidBanpangEdit = EditText(this).apply {
+            setText(prefs.getString(RebagMode.sidKey(RebagMode.BANPANG), null)
+                ?: SheetTemplate.SPREADSHEET_ID)
+            setSingleLine(true)
+            textSize = 14f
+            isEnabled = false
+        }
+        card.addView(sidBanpangEdit)
+        card.addView(Ui.hint(this, "Banpang selalu memakai file bawaan. Hanya SPHP yang bisa diganti."))
+        card.addView(Ui.label(this, "ID Spreadsheet SPHP"))
+        sidSphpEdit = EditText(this).apply {
+            hint = "ID spreadsheet Google"
+            setText(prefs.getString(RebagMode.sidKey(RebagMode.SPHP), "") ?: "")
+            setSingleLine(true)
+            textSize = 14f
+        }
+        card.addView(sidSphpEdit)
+
         card.addView(Ui.label(this, "URL Update (opsional)"))
         updateEdit = EditText(this).apply {
             hint = "Kosongkan untuk memakai URL Web App + ?update=1"
@@ -84,6 +109,24 @@ class SettingsActivity : Activity() {
 
         // --- MANAJEMEN SHEET ---
         val cardSheet = Ui.card(this).apply { addView(Ui.title(context, "MANAJEMEN SHEET")) }
+        cardSheet.addView(Ui.label(this, "Mode aktif: ${RebagMode.label(mode)}"))
+        cardSheet.addView(Ui.label(this, "Nama tab Banpang"))
+        tabBanpangEdit = EditText(this).apply {
+            setText(prefs.getString(RebagMode.sheetKey(RebagMode.BANPANG), null)
+                ?: RebagMode.sheetAwal(RebagMode.BANPANG,
+                    prefs.getString("sheetName", "REBAG HARIAN")))
+            setSingleLine(true)
+            textSize = 14f
+        }
+        cardSheet.addView(tabBanpangEdit)
+        cardSheet.addView(Ui.label(this, "Nama tab SPHP"))
+        tabSphpEdit = EditText(this).apply {
+            setText(prefs.getString(RebagMode.sheetKey(RebagMode.SPHP), null)
+                ?: RebagMode.SPHP_TAB)
+            setSingleLine(true)
+            textSize = 14f
+        }
+        cardSheet.addView(tabSphpEdit)
         cardSheet.addView(Ui.row(this, Ui.button(this, "Login Google", false) {
             startActivityForResult(sheetsManager.intentLogin(), reqLogin)
         }))
@@ -93,7 +136,7 @@ class SettingsActivity : Activity() {
             else "Login sebagai $emailAkun")
         cardSheet.addView(akunHint)
         cardSheet.addView(Ui.label(this, "Sheet aktif (tab Google Sheet yang dipakai aplikasi)"))
-        val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+        val daftar = daftarTabPrefs()
             .split(",").map { it.trim() }.filter { it.isNotEmpty() }
         sheetSpn = Spinner(this).apply {
             setPrompt("Pilih sheet")
@@ -103,11 +146,11 @@ class SettingsActivity : Activity() {
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, daftar.toTypedArray())
         adapter.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line)
         sheetSpn.adapter = adapter
-        sheetSpn.setSelection(daftar.indexOf(prefs.getString("sheetName", "REBAG HARIAN") ?: "REBAG HARIAN").coerceAtLeast(0))
+        sheetSpn.setSelection(daftar.indexOf(tabAktif()).coerceAtLeast(0))
         cardSheet.addView(sheetSpn)
         cardSheet.addView(Ui.label(this, "Nama sheet baru"))
         etSheetBaru = EditText(this).apply {
-            setText(prefs.getString("sheetName", "REBAG HARIAN") ?: "REBAG HARIAN")
+            setText(tabAktif())
             setSingleLine(true)
             textSize = 14f
         }
@@ -146,29 +189,65 @@ class SettingsActivity : Activity() {
         root.addView(bar)
     }
 
+    private fun daftarTabPrefs(): String =
+        prefs.getString(RebagMode.sheetNamesKey(mode), null)
+            ?: if (mode == RebagMode.BANPANG)
+                (prefs.getString("sheetNames", null) ?: "REBAG HARIAN")
+            else RebagMode.SPHP_TAB
+
+    private fun tabAktif(): String = RebagMode.sheetTersimpan(
+        mode,
+        prefs.getString(RebagMode.sheetKey(mode), null),
+        prefs.getString("sheetName", "REBAG HARIAN")
+    )
+
+    private fun sidAktif(): String = SheetsManager.idSheet(
+        mode, prefs.getString(RebagMode.sidKey(mode), ""), SheetTemplate.SPREADSHEET_ID
+    )
+
+    private fun mintaSid(): Boolean {
+        if (sidAktif().isNotBlank()) return true
+        Toast.makeText(this, "Isi ID spreadsheet mode ini dulu.", Toast.LENGTH_SHORT).show()
+        return false
+    }
+
     private fun simpan() {
         val url = urlEdit.text.toString().trim()
         if (!url.startsWith("https://")) {
             Toast.makeText(this, "URL Web App harus https://", Toast.LENGTH_SHORT).show()
             return
         }
+        val tabBaru = etSheetBaru.text.toString().trim()
+        if (tabBaru.isNotBlank()) {
+            if (mode == RebagMode.BANPANG) tabBanpangEdit.setText(tabBaru)
+            else tabSphpEdit.setText(tabBaru)
+        }
         prefs.edit()
             .putString("url", url)
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
-            .putString("sheetName", etSheetBaru.text.toString().trim().ifEmpty { null })
+            .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
+            .putString(RebagMode.sidKey(RebagMode.SPHP), sidSphpEdit.text.toString().trim())
+            .putString(RebagMode.sheetKey(RebagMode.BANPANG),
+                tabBanpangEdit.text.toString().trim().ifBlank {
+                    RebagMode.sheetAwal(RebagMode.BANPANG,
+                        prefs.getString("sheetName", "REBAG HARIAN"))
+                })
+            .putString(RebagMode.sheetKey(RebagMode.SPHP),
+                tabSphpEdit.text.toString().trim().ifBlank { RebagMode.SPHP_TAB })
             .apply()
         Toast.makeText(this, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
     }
 
     private fun simpanSheetAktif(nama: String) {
         prefs.edit()
-            .putString("sheetName", nama)
+            .putString(RebagMode.sheetKey(mode), nama)
             .apply()
-        val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+        val daftar = daftarTabPrefs()
             .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
         if (!daftar.contains(nama)) daftar.add(0, nama)
-        prefs.edit().putString("sheetNames", daftar.joinToString(",")).apply()
+        prefs.edit().putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(",")).apply()
+        etSheetBaru.setText(nama)
         Toast.makeText(this, R.string.simpan_selesai, Toast.LENGTH_SHORT).show()
         finish()
     }
@@ -197,15 +276,17 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheetLewatApi(nama: String) {
-        sheetsManager.buatSheet(nama) { berhasil, pesan ->
+        if (!mintaSid()) return
+        sheetsManager.buatSheet(sidAktif(), nama) { berhasil, pesan ->
             if (berhasil) {
-                val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+                val daftar = daftarTabPrefs()
                     .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
                 if (!SheetNameValidator.sudahAda(nama, daftar)) daftar.add(0, nama)
                 prefs.edit()
-                    .putString("sheetName", nama)
-                    .putString("sheetNames", daftar.joinToString(","))
+                    .putString(RebagMode.sheetKey(mode), nama)
+                    .putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(","))
                     .apply()
+                etSheetBaru.setText(nama)
                 pilihSheetList(daftar)
                 Toast.makeText(this@SettingsActivity, "Sheet '$nama' dibuat.", Toast.LENGTH_SHORT).show()
             } else {
@@ -215,8 +296,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun daftarSheetPrefs(): List<String> =
-        (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
-            .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        daftarTabPrefs().split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun konfirmasiHapusSheet() {
         val nama = sheetSpn.selectedItem as? String
@@ -246,14 +326,16 @@ class SettingsActivity : Activity() {
     }
 
     private fun jalankanHapusSheet(nama: String, sisa: List<String>) {
-        sheetsManager.hapusSheet(nama) { berhasil, pesan ->
+        if (!mintaSid()) return
+        sheetsManager.hapusSheet(sidAktif(), nama) { berhasil, pesan ->
             if (berhasil) {
                 val sisaSekarang = daftarSheetPrefs().filter { it != nama }.ifEmpty { sisa }
-                val editor = prefs.edit().putString("sheetNames", sisaSekarang.joinToString(","))
-                if (nama == prefs.getString("sheetName", "REBAG HARIAN")) {
+                val editor = prefs.edit()
+                    .putString(RebagMode.sheetNamesKey(mode), sisaSekarang.joinToString(","))
+                if (nama == tabAktif()) {
                     val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
-                        ?: "REBAG HARIAN"
-                    editor.putString("sheetName", pengganti)
+                        ?: RebagMode.sheetAwal(mode, "REBAG HARIAN")
+                    editor.putString(RebagMode.sheetKey(mode), pengganti)
                     etSheetBaru.setText(pengganti)
                 }
                 editor.apply()
@@ -290,6 +372,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheet(nama: String) {
+        if (!mintaSid()) return
         val url = urlEdit.text.toString().trim()
             .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
         if (url.isEmpty() || !url.startsWith("https://")) {
@@ -301,6 +384,7 @@ class SettingsActivity : Activity() {
                 val body = JSONObject().apply {
                     put("token", "bebas")
                     put("sheet", nama)
+                    put("spreadsheetId", sidAktif())
                     put("action", "buat")
                     put("rows", org.json.JSONArray())
                 }
@@ -315,11 +399,11 @@ class SettingsActivity : Activity() {
                 runOnUiThread {
                     if (resp.optBoolean("ok")) {
                         val editor = prefs.edit()
-                        val daftar = (prefs.getString("sheetNames", "REBAG HARIAN") ?: "REBAG HARIAN")
+                        val daftar = daftarTabPrefs()
                             .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
                         if (!daftar.contains(nama)) daftar.add(0, nama)
-                        editor.putString("sheetNames", daftar.joinToString(","))
-                        editor.putString("sheetName", nama)
+                        editor.putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(","))
+                        editor.putString(RebagMode.sheetKey(mode), nama)
                         editor.apply()
                         pilihSheetList(daftar)
                         Toast.makeText(this@SettingsActivity, R.string.simpan_selesai, Toast.LENGTH_SHORT).show()
@@ -337,6 +421,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun syncSheetList() {
+        if (!mintaSid()) return
         val url = urlEdit.text.toString().trim()
             .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
         if (url.isEmpty() || !url.startsWith("https://")) {
@@ -348,6 +433,7 @@ class SettingsActivity : Activity() {
                 val body = JSONObject().apply {
                     put("token", "bebas")
                     put("action", "daftar")
+                    put("spreadsheetId", sidAktif())
                     put("rows", org.json.JSONArray())
                 }
                 val conn = URL(url).openConnection() as HttpURLConnection
@@ -363,10 +449,11 @@ class SettingsActivity : Activity() {
                         val sheets = resp.optString("sheets", "")
                         val daftar = sheets.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
                         val editor = prefs.edit()
-                        editor.putString("sheetNames", daftar.joinToString(","))
-                        val current = prefs.getString("sheetName", "")?.trim()
-                        if (daftar.isNotEmpty() && (current.isNullOrEmpty() || !daftar.contains(current))) {
-                            editor.putString("sheetName", daftar[0])
+                        editor.putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(","))
+                        val current = tabAktif().trim()
+                        if (daftar.isNotEmpty() && (current.isEmpty() || !daftar.contains(current))) {
+                            editor.putString(RebagMode.sheetKey(mode), daftar[0])
+                            etSheetBaru.setText(daftar[0])
                         }
                         editor.apply()
                         pilihSheetList(daftar)
@@ -387,7 +474,7 @@ class SettingsActivity : Activity() {
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, daftar.toTypedArray())
         adapter.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line)
         sheetSpn.adapter = adapter
-        val selected = prefs.getString("sheetName", "")?.trim()
+        val selected = tabAktif().trim()
         val idx = if (selected != null && selected.isNotEmpty()) daftar.indexOf(selected) else -1
         sheetSpn.setSelection(if (idx >= 0) idx else 0)
     }

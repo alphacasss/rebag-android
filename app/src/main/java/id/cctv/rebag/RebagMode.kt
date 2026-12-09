@@ -1,0 +1,38 @@
+package id.cctv.rebag
+
+object RebagMode {
+    const val BANPANG = "banpang"
+    const val SPHP = "sphp"
+    const val SPHP_TAB = "REBAG SPHP"
+
+    fun key(mode: String?): String =
+        if (mode?.trim()?.lowercase() == SPHP) SPHP else BANPANG
+
+    fun label(mode: String): String =
+        if (key(mode) == SPHP) "Rebag SPHP" else "Rebag Banpang"
+
+    fun rowsKey(mode: String): String = "rows_${key(mode)}"
+
+    fun sheetKey(mode: String): String = "sheet_${key(mode)}"
+
+    fun sidKey(mode: String): String = "sid_${key(mode)}"
+
+    fun sheetNamesKey(mode: String): String = "sheetNames_${key(mode)}"
+
+    fun draftKey(mode: String): String = "draft_${key(mode)}"
+
+    fun rowsAwal(mode: String, lama: String?): String =
+        if (key(mode) == BANPANG) lama ?: "[]" else "[]"
+
+    fun sheetAwal(mode: String, lama: String?): String {
+        val bersih = lama?.trim()?.takeIf { it.isNotEmpty() }
+        return if (key(mode) == BANPANG) bersih ?: "REBAG HARIAN" else SPHP_TAB
+    }
+
+    fun sheetTersimpan(mode: String, tersimpan: String?, lama: String?): String =
+        tersimpan?.trim()?.takeIf { it.isNotEmpty() } ?: sheetAwal(mode, lama)
+
+    fun spreadsheetId(mode: String, tersimpan: String?, lama: String): String =
+        if (key(mode) == BANPANG) lama
+        else tersimpan?.trim()?.takeIf { it.isNotEmpty() } ?: ""
+}

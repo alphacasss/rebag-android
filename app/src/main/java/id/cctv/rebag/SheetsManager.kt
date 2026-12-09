@@ -34,6 +34,9 @@ class SheetsManager(private val activity: Activity) {
             val sisa = daftar.filter { it != nama }
             return if ("REBAG HARIAN" in sisa) "REBAG HARIAN" else sisa.firstOrNull()
         }
+
+        fun idSheet(mode: String, tersimpan: String?, lama: String): String =
+            RebagMode.spreadsheetId(mode, tersimpan, lama)
     }
 
     fun akunMasuk(): GoogleSignInAccount? = GoogleSignIn.getLastSignedInAccount(activity)
@@ -46,7 +49,7 @@ class SheetsManager(private val activity: Activity) {
         return GoogleSignIn.getClient(activity, opsi).signInIntent
     }
 
-    fun buatSheet(nama: String, selesai: (Boolean, String) -> Unit) {
+    fun buatSheet(spreadsheetId: String, nama: String, selesai: (Boolean, String) -> Unit) {
         val akun = akunMasuk()
         if (akun == null) {
             selesai(false, "Login Google dulu untuk membuat sheet.")
@@ -63,7 +66,7 @@ class SheetsManager(private val activity: Activity) {
                     AndroidHttp.newCompatibleTransport(), GsonFactory(), credential
                 ).setApplicationName("RebagHarian").build()
 
-                val info = sheets.spreadsheets().get(SheetTemplate.SPREADSHEET_ID)
+                val info = sheets.spreadsheets().get(spreadsheetId)
                     .setFields("sheets.properties.title")
                     .execute()
                 val judul = info.sheets?.mapNotNull { it.properties?.title } ?: emptyList()
@@ -73,14 +76,14 @@ class SheetsManager(private val activity: Activity) {
                 }
 
                 val tambah = sheets.spreadsheets().batchUpdate(
-                    SheetTemplate.SPREADSHEET_ID,
+                    spreadsheetId,
                     BatchUpdateSpreadsheetRequest()
                         .setRequests(SheetTemplate.requestTambahSheet(nama))
                 ).execute()
                 val sheetId = tambah.replies[0].addSheet.properties.sheetId
 
                 sheets.spreadsheets().batchUpdate(
-                    SheetTemplate.SPREADSHEET_ID,
+                    spreadsheetId,
                     BatchUpdateSpreadsheetRequest()
                         .setRequests(SheetTemplate.requestFormat(sheetId))
                 ).execute()
@@ -99,7 +102,7 @@ class SheetsManager(private val activity: Activity) {
         }.start()
     }
 
-    fun hapusSheet(nama: String, selesai: (Boolean, String) -> Unit) {
+    fun hapusSheet(spreadsheetId: String, nama: String, selesai: (Boolean, String) -> Unit) {
         val akun = akunMasuk()
         if (akun == null) {
             selesai(false, "Login Google dulu untuk menghapus sheet.")
@@ -116,7 +119,7 @@ class SheetsManager(private val activity: Activity) {
                     AndroidHttp.newCompatibleTransport(), GsonFactory(), credential
                 ).setApplicationName("RebagHarian").build()
 
-                val info = sheets.spreadsheets().get(SheetTemplate.SPREADSHEET_ID)
+                val info = sheets.spreadsheets().get(spreadsheetId)
                     .setFields("sheets.properties(sheetId,title)")
                     .execute()
                 val daftar = info.sheets?.mapNotNull {
@@ -139,7 +142,7 @@ class SheetsManager(private val activity: Activity) {
                 }
 
                 sheets.spreadsheets().batchUpdate(
-                    SheetTemplate.SPREADSHEET_ID,
+                    spreadsheetId,
                     BatchUpdateSpreadsheetRequest().setRequests(
                         listOf(com.google.api.services.sheets.v4.model.Request()
                             .setDeleteSheet(DeleteSheetRequest().setSheetId(sheetId)))
