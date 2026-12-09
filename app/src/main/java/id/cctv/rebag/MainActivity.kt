@@ -440,8 +440,8 @@ class MainActivity : Activity() {
         val koli = angka(koliEdit.text.toString())
         val total = totalSebelumnya() + koli
         totalEdit.setText(rapih(total))
-        kuantumTotalText.text = "Kuantum total rebag: ${rapih(total * 10)} kg"
-        kuantumText.text = "Kuantum koli hari ini: ${rapih(koli * 10)} kg"
+        kuantumTotalText.text = "Kuantum total rebag: ${rapih(total * RebagMode.pengali(mode))} kg"
+        kuantumText.text = "Kuantum koli hari ini: ${rapih(koli * RebagMode.pengali(mode))} kg"
     }
 
     private fun simpan() {
@@ -456,9 +456,9 @@ class MainActivity : Activity() {
             .put((rows.length() + 1).toString())
             .put(tanggal)
             .put(rapih(total))
-            .put(rapih(total * 10))
+            .put(rapih(total * RebagMode.pengali(mode)))
             .put(rapih(koli))
-            .put(rapih(koli * 10))
+            .put(rapih(koli * RebagMode.pengali(mode)))
             .put(lokasiSpinner.selectedItem.toString())
         rows.put(baris)
         prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
@@ -571,7 +571,7 @@ class MainActivity : Activity() {
         hasil = if (rows.length() > 0)
             angka(rows.optJSONArray(rows.length() - 1)?.optString(2)) else 0.0
         statTotal.text = rapih(hasil)
-        statKuantum.text = rapih(hasil * 10)
+        statKuantum.text = rapih(hasil * RebagMode.pengali(mode))
         statKoli.text = rapih(koli)
         if (daftarLayout.childCount == 0) {
             daftarLayout.addView(Ui.hint(this, "Belum ada data."))
@@ -619,8 +619,8 @@ class MainActivity : Activity() {
             val koli = angka(b.optString(4))
             saldo += koli
             b.put(2, rapih(saldo))
-            b.put(3, rapih(saldo * 10))
-            b.put(5, rapih(koli * 10))
+            b.put(3, rapih(saldo * RebagMode.pengali(mode)))
+            b.put(5, rapih(koli * RebagMode.pengali(mode)))
         }
     }
 
@@ -692,8 +692,8 @@ class MainActivity : Activity() {
                 val baru = JSONArray()
                     .put(lama.optString(0))
                     .put(tgl)
-                    .put("0").put(rapih(angka(lama.optString(2)) * 10))
-                    .put(rapih(koli)).put(rapih(koli * 10))
+                    .put("0").put(rapih(angka(lama.optString(2)) * RebagMode.pengali(mode)))
+                    .put(rapih(koli)).put(rapih(koli * RebagMode.pengali(mode)))
                     .put(lokasiDialog.selectedItem.toString())
                 rows.put(index, baru)
                 rehitungTotal()
@@ -769,6 +769,7 @@ class MainActivity : Activity() {
                     put("token", "bebas")
                     put("sheet", requestSheet)
                     put("spreadsheetId", sid)
+                    put("pengali", RebagMode.pengali(requestMode))
                     put("action", action)
                     put("rows", data)
                     extra?.let { e ->
