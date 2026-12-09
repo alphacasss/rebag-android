@@ -448,31 +448,9 @@ function _pastikanTab(ss, nama, pengali) {
     return sh;
   }
 
-  // Header lama 5 kolom: migrasi data ke format 7 kolom
-  if (String(sh.getRange(4, 1).getValue() || '').trim() !== HEADER[0]) {
-    var lama = sh.getRange(BARIS_DATA_AWAL, 1,
-      BARIS_DATA_AKHIR - BARIS_DATA_AWAL + 1, 5).getValues();
-    var pindahan = [];
-    lama.forEach(function (r, i) {
-      var kosong = r.every(function (x) {
-        return String(x === null || x === undefined ? '' : x).trim() === '';
-      });
-      if (!kosong) {
-        var total = _angka(r[1]);
-        var koli = _angka(r[2]);
-        pindahan.push([
-          String(i + 1), _teks(r[0]), total, total * pengali,
-          koli, koli * pengali, _teks(r[4])
-        ]);
-      }
-    });
-    sh.clear();
-    _formatTab(sh, pengali);
-    if (pindahan.length) {
-      sh.getRange(BARIS_DATA_AWAL, 1, pindahan.length, JUMLAH_KOLOM)
-        .setValues(pindahan);
-    }
-  }
+  // Sheet publik: jangan pernah menghapus data sheet yang sudah ada.
+  // Format ulang area template saja, tanpa sh.clear() dan tanpa migrasi 5 kolom.
+  _formatTab(sh, pengali);
   return sh;
 }
 
@@ -676,7 +654,7 @@ function _tulisTumpukan(sh, akhirData, pengali) {
 
   // Validation lama di N2 (dropdown sebelum digeser) harus dihapus.
   sh.getRange('N2').setDataValidation(null);
-  sh.getRange(1, 13, 22, 8).clear(); // M..T
+  sh.getRange(1, 13, 200, 8).clear(); // M..T — area template publik
   sh.getRange(46, 1, 18, 5).clear();
 
   sh.setColumnWidth(14, 130);
@@ -749,7 +727,21 @@ function _tulisTumpukan(sh, akhirData, pengali) {
     var loc = _teks(kolomG[g][0]);
     if (loc && lokasiUnik.indexOf(loc) < 0) lokasiUnik.push(loc);
   }
-  sh.getRange(4, 14, 18, 4).clear(); // N4:Q21 — hapus tabel lama
+  sh.getRange(4, 14, 197, 4).clear(); // N4:Q200 — hapus tabel lama
+
+  if (!lokasiUnik.length) {
+    var kosong = [
+      ['TOTAL HARI INI', '=0', '=0', '=0'],
+      ['TOTAL SAMPAI TANGGAL INI', '=0', '=0', '=0']
+    ];
+    kosong.forEach(function (baris, i) {
+      sh.getRange(4 + i, 14, 1, 4).setValues([baris])
+        .setBackground(muda).setFontColor(biru).setFontWeight('bold')
+        .setHorizontalAlignment('right').setNumberFormat('#,##0')
+        .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+    });
+    return;
+  }
 
   lokasiUnik.forEach(function (nama, i) {
     var r = 4 + i;
