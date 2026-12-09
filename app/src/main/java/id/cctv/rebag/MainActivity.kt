@@ -61,8 +61,10 @@ class MainActivity : Activity() {
         fun rapih(n: Double): String =
             String.format(Locale.US, "%,.0f", n).replace(",", ".")
 
-        fun pesanGagal(teks: String): String =
-            if (teks.contains("permission", true) || teks.contains("403"))
+        fun pesanGagal(teks: String, httpStatus: Int = 0): String =
+            if (httpStatus == 403 || teks.contains("permission", true) ||
+                teks.contains("403")
+            )
                 "Minta akses admin: share sheet ke email pemilik script."
             else "Gagal: $teks"
 
@@ -712,7 +714,7 @@ class MainActivity : Activity() {
                     statusText.text = if (resp.optBoolean("ok"))
                         "Perubahan terkirim ke sheet."
                     else
-                        "Perubahan tersimpan lokal. Sheet: ${resp.optString("error")}"
+                        pesanGagal(resp.optString("error"))
                 }
             }
             .setNegativeButton("Batal", null)
@@ -733,7 +735,7 @@ class MainActivity : Activity() {
                     post("hapus", JSONArray().put(b)) { resp, _ ->
                         statusText.text = if (resp.optBoolean("ok"))
                             "${resp.optInt("count")} baris dihapus dari sheet."
-                        else "Gagal hapus: ${resp.optString("error")}"
+                        else pesanGagal(resp.optString("error"))
                     }
                 }
             }
@@ -788,10 +790,15 @@ class MainActivity : Activity() {
                 conn.readTimeout = 30000
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val teks = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) throw Exception("HTTP $code: $teks")
+                val resp = JSONObject(teks)
                 runOnUiThread { cb(resp, requestMode) }
             } catch (e: Exception) {
-                runOnUiThread { statusText.text = "Error: ${e.message}" }
+                val pesan = pesanGagal(e.message ?: "")
+                runOnUiThread { statusText.text = pesan }
             }
         }.start()
     }
@@ -812,7 +819,7 @@ class MainActivity : Activity() {
                 post("hapus", semua) { resp, _ ->
                     statusText.text = if (resp.optBoolean("ok"))
                         "Data dihapus (${resp.optInt("count")} baris dari sheet)."
-                    else "Data lokal dihapus. Sheet gagal: ${resp.optString("error")}"
+                    else pesanGagal(resp.optString("error"))
                 }
                 Toast.makeText(this, "Data dihapus.", Toast.LENGTH_SHORT).show()
             }
