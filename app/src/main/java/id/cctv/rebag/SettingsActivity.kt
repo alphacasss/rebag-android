@@ -79,15 +79,17 @@ class SettingsActivity : Activity() {
         }
         card.addView(sidBanpangEdit)
         card.addView(Ui.hint(this, "Banpang selalu memakai file bawaan. Hanya SPHP yang bisa diganti."))
-        card.addView(Ui.label(this, "ID Spreadsheet SPHP"))
+        card.addView(Ui.label(this, "Link/ID Sheet SPHP"))
         sidSphpEdit = EditText(this).apply {
-            hint = "ID spreadsheet Google"
+            hint = "https://docs.google.com/spreadsheets/d/.../edit"
             setText(prefs.getString(RebagMode.sidKey(RebagMode.SPHP), null)
                 ?: SheetTemplate.SPREADSHEET_ID_SPHP)
             setSingleLine(true)
             textSize = 14f
+            isEnabled = true
         }
         card.addView(sidSphpEdit)
+        card.addView(Ui.hint(this, "Tempel link sheet Anda. Sheet baru harus di-share ke email pemilik script."))
 
         card.addView(Ui.label(this, "URL Update (opsional)"))
         updateEdit = EditText(this).apply {
@@ -229,7 +231,8 @@ class SettingsActivity : Activity() {
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
-            .putString(RebagMode.sidKey(RebagMode.SPHP), sidSphpEdit.text.toString().trim())
+            .putString(RebagMode.sidKey(RebagMode.SPHP),
+                RebagMode.sheetIdDariLink(sidSphpEdit.text.toString()))
             .putString(RebagMode.sheetKey(RebagMode.BANPANG),
                 tabBanpangEdit.text.toString().trim().ifBlank {
                     RebagMode.sheetAwal(RebagMode.BANPANG,

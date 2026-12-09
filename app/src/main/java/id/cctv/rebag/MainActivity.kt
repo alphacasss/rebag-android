@@ -61,6 +61,11 @@ class MainActivity : Activity() {
         fun rapih(n: Double): String =
             String.format(Locale.US, "%,.0f", n).replace(",", ".")
 
+        fun pesanGagal(teks: String): String =
+            if (teks.contains("permission", true) || teks.contains("403"))
+                "Minta akses admin: share sheet ke email pemilik script."
+            else "Gagal: $teks"
+
         private fun normalisasiTanggal(teks: String?): String {
             val t = teks?.trim() ?: return ""
             if (t.isEmpty()) return t
@@ -470,14 +475,14 @@ class MainActivity : Activity() {
         post("tambah", JSONArray().put(baris)) { resp, _ ->
             statusText.text = if (resp.optBoolean("ok"))
                 "Terkirim ${resp.optInt("count")} baris ke sheet."
-            else "Gagal: ${resp.optString("error")}"
+            else pesanGagal(resp.optString("error"))
         }
     }
 
     private fun tarik() {
         post("baca", JSONArray()) { resp, reqMode ->
             if (!resp.optBoolean("ok")) {
-                if (mode == reqMode) statusText.text = "Gagal: ${resp.optString("error")}"
+                if (mode == reqMode) statusText.text = pesanGagal(resp.optString("error"))
                 return@post
             }
             val data = resp.optJSONArray("rows") ?: JSONArray()
