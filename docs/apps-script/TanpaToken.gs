@@ -6,6 +6,11 @@
  */
 var SPREADSHEET_ID = '17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI';
 var NAMA_TAB = 'REBAG HARIAN';
+
+/** Buka file spreadsheet yang diminta; kosong = file bawaan (Windows). */
+function _bukaSS(id) {
+  return SpreadsheetApp.openById(id || SPREADSHEET_ID);
+}
 var TOKEN = '***';
 
 var APP_VERSION = 15;
@@ -32,7 +37,7 @@ function doGet(e) {
         catatan: CATATAN_UPDATE
       });
     }
-    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var ss = _bukaSS(e && e.parameter ? e.parameter.spreadsheetId : '');
     var sh = _pastikanTab(ss, e && e.parameter.sheet ? e.parameter.sheet : NAMA_TAB);
     _refreshRingkasan(sh);
     return _out({
@@ -60,11 +65,22 @@ function doPost(e) {
     }
 
     var aksi = body.action || 'tambah';
-    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format') {
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat') {
       return _out({ ok: false, error: 'Tidak ada baris' });
     }
 
-    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    // "daftar" hanya membaca daftar tab; jangan membuat/format tab apa pun.
+    if (aksi === 'daftar') {
+      var ssDaftar = _bukaSS(body.spreadsheetId);
+      var shsDaftar = ssDaftar.getSheets();
+      var namaDaftar = [];
+      for (var iDaftar = 0; iDaftar < shsDaftar.length; iDaftar++) {
+        namaDaftar.push(shsDaftar[iDaftar].getName());
+      }
+      return _out({ ok: true, sheets: namaDaftar.join(","), count: namaDaftar.length });
+    }
+
+    var ss = _bukaSS(body.spreadsheetId);
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB);
     var ringData = _cariRingkasan(sh);
 
@@ -205,16 +221,6 @@ function doPost(e) {
       var namaTab = body.sheet || body.tab || NAMA_TAB;
       _buatTab(ss, namaTab);
       return _out({ ok: true, action: 'buat', sheet: namaTab });
-    }
-
-    if (aksi === 'daftar') {
-      // Daftar nama sheet/tab di spreadsheet (termasuk yang dibuat manual)
-      var shs = ss.getSheets();
-      var nama = [];
-      for (var i = 0; i < shs.length; i++) {
-        nama.push(shs[i].getName());
-      }
-      return _out({ ok: true, sheets: nama.join(","), count: nama.length });
     }
 
     if (aksi === 'edit') {
@@ -411,7 +417,7 @@ function _pastikanTab(ss, nama) {
   nama = nama || NAMA_TAB;
   var sh = ss.getSheetByName(nama);
   if (!sh) {
-    sh = ss.insertSheet(NAMA_TAB);
+    sh = ss.insertSheet(nama);
     _formatTab(sh);
     return sh;
   }
