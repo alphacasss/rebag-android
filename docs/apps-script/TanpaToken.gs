@@ -23,13 +23,13 @@ function _pengali(v) {
 }
 var TOKEN = '***';
 
-var APP_VERSION = 17;
-var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v17.0/RebagHarian-v17.0.apk';
-var CATATAN_UPDATE = 'Versi 17.0: link sheet per user, tabel otomatis, Banpang x10, SPHP x5.';
+var APP_VERSION = 21;
+var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v21.0/RebagHarian-v21.0.apk';
+var CATATAN_UPDATE = 'Versi 21.0: kartu REBAG HARIAN dan PENGELUARAN terpisah di SPHP.';
 
 var HEADER = [
   'No', 'Tanggal', 'Total Hasil Rebag', 'Kuantum',
-  'Jumlah Koli per Hari', 'Kuantum', 'Lokasi Tumpukan'
+  'Koli Masuk / Keluar (-)', 'Kuantum', 'Lokasi Tumpukan'
 ];
 var JUMLAH_KOLOM = HEADER.length;
 var BARIS_DATA_AWAL = 5;
@@ -495,7 +495,7 @@ function _formatTab(sh, pengali) {
     .setValue('Template kotak - diisi otomatis dari aplikasi Rebag')
     .setBackground(muda).setFontColor(biru).setHorizontalAlignment('center');
   sh.getRange(3, 1, 1, JUMLAH_KOLOM).merge()
-    .setValue('Baris 4 = judul kolom. Baris 5 s/d 34 = kotak data.')
+    .setValue('Baris 4 = judul kolom. Baris 5 s/d 100 = kotak data.')
     .setFontColor('#666666').setFontSize(9);
 
   sh.getRange(4, 1, 1, JUMLAH_KOLOM).setValues([HEADER])
@@ -604,7 +604,7 @@ function _tulisRingkasan(sh, ring, pengali) {
   ).setFontWeight('bold').setFontColor(biru).setHorizontalAlignment('center');
 }
 
-/** Rekap total rebag per tanggal (I:L). */
+/** Rekap total rebag per tanggal (I:M). */
 function _tulisRekapTanggal(sh, akhirData, pengali) {
   pengali = _pengali(pengali);
   if (akhirData < BARIS_DATA_AWAL) return;
@@ -615,18 +615,19 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
 
   // Validation lama di J2 (dari tabel sebelum digeser) harus dihapus.
   sh.getRange('J2').setDataValidation(null);
-  sh.getRange(1, 8, 20, 5).clear(); // H:L, termasuk tabel lama di H:K
+  sh.getRange(1, 8, 20, 6).clear(); // H:M, termasuk tabel lama di H:L
   sh.setColumnWidth(9, 115);
   sh.setColumnWidth(10, 130);
-  sh.setColumnWidth(11, 110);
+  sh.setColumnWidth(11, 120);
   sh.setColumnWidth(12, 110);
+  sh.setColumnWidth(13, 110);
 
-  sh.getRange(1, 9, 1, 4).merge()
+  sh.getRange(1, 9, 1, 5).merge()
     .setValue('   REKAP HASIL REBAG PER TANGGAL')
     .setBackground(muda).setFontColor(biru)
     .setFontWeight('bold').setHorizontalAlignment('left');
-  sh.getRange(2, 9, 1, 4).setValues([[
-    'Tanggal', 'Jumlah Tumpukan', 'Total Koli', 'Kuantum'
+  sh.getRange(2, 9, 1, 5).setValues([[
+    'Tanggal', 'Jumlah Tumpukan', 'Koli Masuk', 'Keluar', 'Kuantum'
   ]]).setBackground(muda).setFontColor(biru)
     .setFontWeight('bold').setHorizontalAlignment('center')
     .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
@@ -642,15 +643,19 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
   tanggalUnik.forEach(function (nama, i) {
     var r = 3 + i;
     var latar = i % 2 ? kuning : '#FFFFFF';
-    sh.getRange(r, 9, 1, 4).setNumberFormat('@').setValues([[
+    sh.getRange(r, 9, 1, 5).setNumberFormat('@').setValues([[
       nama,
       '=COUNTIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
-      '=SUMIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r +
-        ',$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ')',
-      '=K' + r + '*' + pengali
+      '=SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r +
+        ',$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ',"' + '>0")',
+      '=ABS(SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r +
+        ',$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ',"' + '<0"))',
+      '=(K' + r + '-L' + r + ')*' + pengali
     ]]).setBackground(latar).setFontColor(biru)
       .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
-    sh.getRange(r, 11, 1, 2).setNumberFormat('#,##0');
+    sh.getRange(r, 11, 1, 3).setNumberFormat('#,##0');
   });
 }
 
@@ -666,7 +671,7 @@ function _tulisTumpukan(sh, akhirData, pengali) {
 
   // Validation lama di N2 (dropdown sebelum digeser) harus dihapus.
   sh.getRange('N2').setDataValidation(null);
-  sh.getRange(1, 13, 200, 8).clear(); // M..T — area template publik
+  sh.getRange(1, 14, 200, 7).clear(); // N..T — area template publik (M dipakai rekap)
   sh.getRange(46, 1, 18, 5).clear();
 
   sh.setColumnWidth(14, 130);
