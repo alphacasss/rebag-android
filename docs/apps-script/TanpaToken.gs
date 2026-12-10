@@ -76,7 +76,7 @@ function doPost(e) {
     }
 
     var aksi = body.action || 'tambah';
-    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan') {
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar') {
       return _out({ ok: false, error: 'Tidak ada baris' });
     }
 
@@ -112,6 +112,35 @@ function doPost(e) {
       shBersih.getRange(38, 1, 12, 20).clear();
       _refreshRingkasan(shBersih, pengali);
       return _out({ ok: true, action: 'bersihRingkasan' });
+    }
+
+    if (aksi === 'migrasiKeluar') {
+      var shM = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      if (!shM) return _out({ ok: false, error: 'Tab tidak ditemukan.' });
+      var luasM = BARIS_DATA_AKHIR - BARIS_DATA_AWAL + 1;
+      var isiM = shM.getRange(BARIS_DATA_AWAL, 1, luasM, JUMLAH_KOLOM).getValues();
+      var diubahM = 0;
+      for (var i = 0; i < isiM.length; i++) {
+        var x = isiM[i];
+        if (_angka(x[4]) < 0) {
+          x[7] = Math.abs(_angka(x[4]));
+          x[4] = 0;
+          if (String(x[6] === null || x[6] === undefined ? '' : x[6]).trim() === '') x[6] = 'KELUAR';
+          diubahM++;
+        }
+      }
+      var saldoM = 0;
+      for (var j = 0; j < isiM.length; j++) {
+        var y = isiM[j];
+        if (String(y[1] === null || y[1] === undefined ? '' : y[1]).trim() === '') continue;
+        saldoM += _angka(y[4]) - _angka(y[7]);
+        y[2] = saldoM;
+        y[3] = saldoM * pengali;
+        y[5] = _angka(y[4]) * pengali;
+      }
+      shM.getRange(BARIS_DATA_AWAL, 1, luasM, JUMLAH_KOLOM).setValues(isiM);
+      _refreshRingkasan(shM, pengali);
+      return _out({ ok: true, action: 'migrasiKeluar', diubah: diubahM });
     }
 
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
