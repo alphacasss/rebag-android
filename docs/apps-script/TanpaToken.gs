@@ -652,7 +652,7 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
 
   // Validation lama di J2 (dari tabel sebelum digeser) harus dihapus.
   sh.getRange('J2').setDataValidation(null);
-  sh.getRange(1, 8, 20, 6).clear(); // H:M, termasuk tabel lama di H:L
+  sh.getRange(1, 9, 20, 5).clear(); // I:M — H adalah kolom data, jangan dihapus
   sh.setColumnWidth(9, 115);
   sh.setColumnWidth(10, 130);
   sh.setColumnWidth(11, 120);
