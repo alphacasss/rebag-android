@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var barisStatSphpLayout: LinearLayout
     private lateinit var tanggalButton: Button
     private lateinit var tanggalKeluarButton: Button
+    private lateinit var simpanRebagButton: Button
     private lateinit var totalEdit: EditText
     private lateinit var koliEdit: EditText
     private lateinit var keluarEdit: EditText
@@ -90,6 +91,12 @@ class MainActivity : Activity() {
             val keluar = data.filter { it < 0 }.sumOf { -it }
             return Triple(masuk, keluar, masuk - keluar)
         }
+
+        fun pratinjauTotal(sebelumnya: Double, koli: Double, keluar: Double): Double =
+            sebelumnya + nettoKoli(RebagMode.SPHP, koli, keluar)
+
+        fun labelSimpan(mode: String): String =
+            if (RebagMode.key(mode) == RebagMode.SPHP) "Simpan Rebag" else "Simpan & Kirim"
 
         data class RingkasKeluar(
             val tanggal: String, val keluar: Double, val masuk: Double
@@ -341,7 +348,8 @@ class MainActivity : Activity() {
         form.addView(Ui.hint(this, "Pilih A01.1.1 s/d D04.1.1"))
 
         form.addView(Ui.row(this,
-            Ui.button(this, "Simpan Rebag", true) { simpanJenis(false) },
+            Ui.button(this, labelSimpan(mode), true) { simpanJenis(false) }
+                .also { simpanRebagButton = it },
             Ui.button(this, "Tarik Data", false) { tarik() }
         ))
         root.addView(form)
@@ -367,6 +375,11 @@ class MainActivity : Activity() {
             hint = "0"
         }
         pengeluaranCard.addView(keluarEdit)
+        keluarEdit.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) { hitung() }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
         pengeluaranCard.addView(Ui.row(this,
             Ui.button(this, "Simpan Pengeluaran", true) { simpanJenis(true) }
         ).apply {
@@ -504,6 +517,9 @@ class MainActivity : Activity() {
         if (::keluarRingkasCard.isInitialized) {
             keluarRingkasCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
         }
+        if (::simpanRebagButton.isInitialized) {
+            simpanRebagButton.text = labelSimpan(mode)
+        }
     }
 
     private fun statCard(label: String): Pair<LinearLayout, TextView> {
@@ -591,7 +607,7 @@ class MainActivity : Activity() {
         val koli = angka(koliEdit.text.toString())
         val keluar = angka(keluarEdit.text.toString())
         val delta = nettoKoli(mode, koli, keluar)
-        val total = totalSebelumnya() + delta
+        val total = pratinjauTotal(totalSebelumnya(), koli, keluar)
         totalEdit.setText(rapih(total))
         kuantumTotalText.text = "Kuantum total rebag: ${rapih(total * RebagMode.pengali(mode))} kg"
         kuantumText.text = "Kuantum koli hari ini: ${rapih(delta * RebagMode.pengali(mode))} kg"

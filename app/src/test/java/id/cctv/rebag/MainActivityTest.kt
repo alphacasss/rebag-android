@@ -80,4 +80,14 @@ class MainActivityTest {
         assertEquals(0.0, s.second, 0.0)
         assertEquals(10.0, s.third, 0.0)
     }
+
+    @Test fun pratinjauTotalMengurangiKeluar() {
+        assertEquals(2065.0, MainActivity.pratinjauTotal(2058.0, 10.0, 3.0), 0.0)
+        assertEquals(2055.0, MainActivity.pratinjauTotal(2058.0, 0.0, 3.0), 0.0)
+    }
+
+    @Test fun labelSimpanSphpDanBanpang() {
+        assertEquals("Simpan Rebag", MainActivity.labelSimpan("sphp"))
+        assertEquals("Simpan & Kirim", MainActivity.labelSimpan("banpang"))
+    }
 }
