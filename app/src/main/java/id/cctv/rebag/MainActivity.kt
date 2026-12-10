@@ -52,6 +52,8 @@ class MainActivity : Activity() {
     private lateinit var kuantumTotalText: TextView
     private lateinit var lokasiSpinner: Spinner
     private lateinit var daftarLayout: LinearLayout
+    private lateinit var keluarRingkasLayout: LinearLayout
+    private lateinit var keluarRingkasCard: LinearLayout
 
     companion object {
         private val LOKASI = ('A'..'D').flatMap { h -> (1..4).map { n -> "%c%02d.1.1".format(h, n) } }
@@ -66,6 +68,23 @@ class MainActivity : Activity() {
 
         fun nettoKoli(mode: String, koli: Double, keluar: Double): Double =
             if (RebagMode.key(mode) == RebagMode.SPHP) koli - keluar else koli
+
+        data class RingkasKeluar(
+            val tanggal: String, val keluar: Double, val masuk: Double
+        )
+
+        fun ringkasKeluar(data: List<Pair<String, Double>>): List<RingkasKeluar> {
+            val hasil = LinkedHashMap<String, RingkasKeluar>()
+            for ((tgl, isi) in data) {
+                val tanggal = normalisasiTanggal(tgl)
+                val (masuk, keluar) = RebagMode.masukKeluar(isi)
+                val lama = hasil[tanggal] ?: RingkasKeluar(tanggal, 0.0, 0.0)
+                hasil[tanggal] = RingkasKeluar(
+                    tanggal, lama.keluar + keluar, lama.masuk + masuk
+                )
+            }
+            return hasil.values.toList()
+        }
 
         fun pesanGagal(teks: String, httpStatus: Int = 0): String =
             if (httpStatus == 403 || teks.contains("permission", true) ||
@@ -327,6 +346,15 @@ class MainActivity : Activity() {
         daftar.addView(daftarLayout)
         root.addView(daftar)
 
+        // Ringkasan beras keluar per tanggal (hanya dipakai di mode SPHP)
+        keluarRingkasCard = Ui.card(this)
+        keluarRingkasCard.addView(Ui.title(this, "KELUAR PER TANGGAL"))
+        keluarRingkasLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        keluarRingkasCard.addView(keluarRingkasLayout)
+        root.addView(keluarRingkasCard)
+
         rows = JSONArray(prefs.getString(RebagMode.rowsKey(mode), null)
             ?: RebagMode.rowsAwal(mode, prefs.getString("rows", null)))
         muatDraft()
@@ -403,6 +431,9 @@ class MainActivity : Activity() {
         if (::keluarCard.isInitialized) {
             val sphpAktif = !banpangAktif
             keluarCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
+            if (::keluarRingkasCard.isInitialized) {
+                keluarRingkasCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
+            }
         }
     }
 
@@ -617,6 +648,28 @@ class MainActivity : Activity() {
         statKoli.text = rapih(koli)
         if (daftarLayout.childCount == 0) {
             daftarLayout.addView(Ui.hint(this, "Belum ada data."))
+        }
+
+        keluarRingkasLayout.removeAllViews()
+        if (mode == RebagMode.SPHP) {
+            val data = ArrayList<Pair<String, Double>>()
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                data.add(b.optString(1) to angka(b.optString(4)))
+            }
+            val ringkas = ringkasKeluar(data)
+            if (ringkas.isEmpty()) {
+                keluarRingkasLayout.addView(Ui.hint(this, "Belum ada data."))
+            } else {
+                for (r in ringkas) {
+                    keluarRingkasLayout.addView(TextView(this).apply {
+                        text = "${r.tanggal}  •  Keluar ${rapih(r.keluar)}  •  Masuk ${rapih(r.masuk)}"
+                        textSize = 13f
+                        setTextColor(Ui.TEXT)
+                        setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
+                    })
+                }
+            }
         }
     }
 

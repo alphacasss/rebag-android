@@ -28,4 +28,24 @@ class MainActivityTest {
     @Test fun nettoKoliBanpangAbaikanKeluar() {
         assertEquals(10.0, MainActivity.nettoKoli("banpang", 10.0, 3.0), 0.0)
     }
+
+    @Test fun ringkasKeluarMengelompokPerTanggal() {
+        val hasil = MainActivity.ringkasKeluar(listOf(
+            "09-12-2026" to -3.0,
+            "09-12-2026" to 5.0,
+            "10-12-2026" to -2.0
+        ))
+        assertEquals(2, hasil.size)
+        assertEquals("09-12-2026", hasil[0].tanggal)
+        assertEquals(3.0, hasil[0].keluar, 0.0)
+        assertEquals(5.0, hasil[0].masuk, 0.0)
+        assertEquals("10-12-2026", hasil[1].tanggal)
+        assertEquals(2.0, hasil[1].keluar, 0.0)
+    }
+
+    @Test fun ringkasKeluarMenormalkanTanggal() {
+        val hasil = MainActivity.ringkasKeluar(listOf("2026-12-01" to -1.0))
+        assertEquals("01-12-2026", hasil[0].tanggal)
+        assertEquals(1.0, hasil[0].keluar, 0.0)
+    }
 }
