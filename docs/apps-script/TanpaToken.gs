@@ -654,21 +654,21 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
   var kuning = '#FFF2CC';
   var gaya = SpreadsheetApp.BorderStyle.SOLID;
 
-  // Validation lama di J2 (dari tabel sebelum digeser) harus dihapus.
+  // I adalah spasi: hapus isi lama, tulis tabel mulai J.
   sh.getRange('J2').setDataValidation(null);
-  sh.getRange(1, 9, 20, 5).clear(); // I:M — H adalah kolom data, jangan dihapus
-  sh.setColumnWidth(9, 115);
-  sh.setColumnWidth(10, 130);
+  sh.getRange(1, 9, 20, 5).clear(); // I:M — I sengaja dikosongkan
+  sh.setColumnWidth(9, 30);
+  sh.setColumnWidth(10, 115);
   sh.setColumnWidth(11, 120);
   sh.setColumnWidth(12, 110);
   sh.setColumnWidth(13, 110);
 
-  sh.getRange(1, 9, 1, 5).merge()
+  sh.getRange(1, 10, 1, 4).merge()
     .setValue('   REKAP HASIL REBAG PER TANGGAL')
     .setBackground(muda).setFontColor(biru)
     .setFontWeight('bold').setHorizontalAlignment('left');
-  sh.getRange(2, 9, 1, 5).setValues([[
-    'Tanggal', 'Jumlah Tumpukan', 'Koli Masuk', 'Keluar', 'Kuantum'
+  sh.getRange(2, 10, 1, 4).setValues([[
+    'Tanggal', 'Koli Masuk', 'Keluar', 'Kuantum'
   ]]).setBackground(muda).setFontColor(biru)
     .setFontWeight('bold').setHorizontalAlignment('center')
     .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
@@ -684,13 +684,12 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
   tanggalUnik.forEach(function (nama, i) {
     var r = 3 + i;
     var latar = i % 2 ? kuning : '#FFFFFF';
-    sh.getRange(r, 9, 1, 5).setNumberFormat('@').setValues([[
+    sh.getRange(r, 10, 1, 4).setNumberFormat('@').setValues([[
       nama,
-      '=COUNTIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
       '=SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
-        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$J' + r + ')',
       '=SUMIFS($H$' + BARIS_DATA_AWAL + ':$H$' + akhirData +
-        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$J' + r + ')',
       '=(K' + r + '-L' + r + ')*' + pengali
     ]]).setBackground(latar).setFontColor(biru)
       .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
@@ -698,24 +697,24 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
   });
 }
 
-/** Tabel jumlah tumpukan harian per lokasi dengan dropdown tanggal (N1:Q21). */
+/** Tabel jumlah tumpukan harian per lokasi dengan dropdown tanggal (O1:R21). */
 function _tulisTumpukan(sh, akhirData, pengali) {
   pengali = _pengali(pengali);
   if (akhirData < BARIS_DATA_AWAL) return;
-  var pilihanSebelumnya = _tanggal(sh.getRange(2, 14).getValue());
+  var pilihanSebelumnya = _tanggal(sh.getRange(2, 15).getValue());
   var biru = '#1F3A5F';
   var muda = '#DCE6F1';
   var kuning = '#FFF2CC';
   var gaya = SpreadsheetApp.BorderStyle.SOLID;
 
-  // Validation lama di N2 (dropdown sebelum digeser) harus dihapus.
-  sh.getRange('N2').setDataValidation(null);
-  sh.getRange(1, 14, 200, 7).clear(); // N..T — area template publik (M dipakai rekap)
+  // Validation lama di O2 (dropdown sebelum digeser) harus dihapus.
+  sh.getRange('O2').setDataValidation(null);
+  sh.getRange(1, 14, 200, 7).clear(); // N:T — N spasi, O:R tabel, S:T pembantu
 
-  sh.setColumnWidth(14, 130);
   sh.setColumnWidth(15, 130);
   sh.setColumnWidth(16, 130);
   sh.setColumnWidth(17, 130);
+  sh.setColumnWidth(18, 130);
   sh.setColumnWidth(19, 110);
   sh.setColumnWidth(20, 110);
   sh.hideColumns(19); // S sumber dropdown
@@ -744,14 +743,14 @@ function _tulisTumpukan(sh, akhirData, pengali) {
       .setValues(tanggalUnik.map(function (x) { return [x]; }));
   }
 
-  sh.getRange(1, 14, 1, 4).merge()
+  sh.getRange(1, 15, 1, 4).merge()
     .setValue('TOTAL TUMPUKAN HARI INI')
     .setBackground(muda).setFontColor(biru)
     .setFontWeight('bold').setHorizontalAlignment('center');
 
-  sh.getRange(2, 14).setValue('Tanggal')
+  sh.getRange(2, 15).setValue('Tanggal')
     .setFontColor(biru).setFontWeight('bold');
-  var selTanggal = sh.getRange(2, 15);
+  var selTanggal = sh.getRange(2, 16);
   var pilihan = tanggalUnik.indexOf(pilihanSebelumnya) >= 0
     ? pilihanSebelumnya
     : (tanggalUnik.length ? tanggalUnik[tanggalUnik.length - 1] : '');
@@ -767,10 +766,10 @@ function _tulisTumpukan(sh, akhirData, pengali) {
   }
   sh.getRange(2, 20).setFormula(
     '=INDEX($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData +
-    ',MATCH($O$2,$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',0))'
+    ',MATCH($P$2,$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',0))'
   ).setNumberFormat('0');
 
-  sh.getRange(3, 14, 1, 4).setValues([[
+  sh.getRange(3, 15, 1, 4).setValues([[
     'Lokasi', 'Jumlah Tumpukan', 'Total Koli', 'Kuantum'
   ]]).setBackground(muda).setFontColor(biru)
     .setFontWeight('bold').setHorizontalAlignment('center')
@@ -782,7 +781,7 @@ function _tulisTumpukan(sh, akhirData, pengali) {
     var loc = _teks(kolomG[g][0]);
     if (loc && lokasiUnik.indexOf(loc) < 0) lokasiUnik.push(loc);
   }
-  sh.getRange(4, 14, 197, 4).clear(); // N4:Q200 — hapus tabel lama
+  sh.getRange(4, 15, 197, 4).clear(); // O4:R200 — hapus tabel lama
 
   if (!lokasiUnik.length) {
     var kosong = [
@@ -790,7 +789,7 @@ function _tulisTumpukan(sh, akhirData, pengali) {
       ['TOTAL SAMPAI TANGGAL INI', '=0', '=0', '=0']
     ];
     kosong.forEach(function (baris, i) {
-      sh.getRange(4 + i, 14, 1, 4).setValues([baris])
+      sh.getRange(4 + i, 15, 1, 4).setValues([baris])
         .setBackground(muda).setFontColor(biru).setFontWeight('bold')
         .setHorizontalAlignment('right').setNumberFormat('#,##0')
         .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
@@ -801,42 +800,42 @@ function _tulisTumpukan(sh, akhirData, pengali) {
   lokasiUnik.forEach(function (nama, i) {
     var r = 4 + i;
     var latar = i % 2 ? kuning : '#FFFFFF';
-    sh.getRange(r, 14, 1, 4).setValues([[
+    sh.getRange(r, 15, 1, 4).setValues([[
       nama,
       '=COUNTIFS($G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$N' + r +
-        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$O$2)',
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$P$2)',
       '=SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
         ',$G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$N' + r +
-        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$O$2)',
-      '=P' + r + '*' + pengali
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$P$2)',
+      '=Q' + r + '*' + pengali
     ]]).setBackground(latar).setFontColor(biru)
       .setNumberFormat('#,##0')
       .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
-    sh.getRange(r, 15, 1, 3).setHorizontalAlignment('right');
-    sh.getRange(r, 14).setHorizontalAlignment('left');
+    sh.getRange(r, 16, 1, 3).setHorizontalAlignment('right');
+    sh.getRange(r, 15).setHorizontalAlignment('left');
   });
 
   var akhirLok = Math.max(4, 3 + lokasiUnik.length);
   var total1 = 4 + lokasiUnik.length;
   var totalBaris = [
     ['TOTAL HARI INI',
-      '=SUM(O4:O' + akhirLok + ')', '=SUM(P4:P' + akhirLok + ')',
-      '=P' + total1 + '*' + pengali],
+      '=SUM(P4:P' + akhirLok + ')', '=SUM(Q4:Q' + akhirLok + ')',
+      '=Q' + total1 + '*' + pengali],
     ['TOTAL SAMPAI TANGGAL INI',
       '=COUNTIFS($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData + ',"<="&$T$2' +
         ',$T$' + BARIS_DATA_AWAL + ':$T$' + akhirData + ',"' + '>0' + '")',
       '=SUMIF($T$' + BARIS_DATA_AWAL + ':$T$' + akhirData +
         ',"<="&$T$2,$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ')',
-      '=P' + (total1 + 1) + '*' + pengali]
+      '=Q' + (total1 + 1) + '*' + pengali]
   ];
   totalBaris.forEach(function (baris, i) {
     var r = total1 + i;
-    sh.getRange(r, 14, 1, 4).setValues([baris])
+    sh.getRange(r, 15, 1, 4).setValues([baris])
       .setBackground(muda).setFontColor(biru).setFontWeight('bold')
       .setHorizontalAlignment('right')
       .setNumberFormat('#,##0')
       .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
-    sh.getRange(r, 14).setHorizontalAlignment('left');
+    sh.getRange(r, 15).setHorizontalAlignment('left');
   });
 }
 
