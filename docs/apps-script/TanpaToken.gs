@@ -23,13 +23,13 @@ function _pengali(v) {
 }
 var TOKEN = '***';
 
-var APP_VERSION = 21;
-var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v21.0/RebagHarian-v21.0.apk';
-var CATATAN_UPDATE = 'Versi 21.0: kartu REBAG HARIAN dan PENGELUARAN terpisah di SPHP.';
+var APP_VERSION = 22;
+var APK_URL = 'https://github.com/alphacasss/rebag-android/releases/download/v22.0/RebagHarian-v22.0.apk';
+var CATATAN_UPDATE = 'Versi 22.0: beras keluar punya kolom sendiri (H) di sheet.';
 
 var HEADER = [
   'No', 'Tanggal', 'Total Hasil Rebag', 'Kuantum',
-  'Koli Masuk / Keluar (-)', 'Kuantum', 'Lokasi Tumpukan'
+  'Koli Masuk', 'Kuantum Masuk', 'Lokasi Tumpukan', 'Beras Keluar'
 ];
 var JUMLAH_KOLOM = HEADER.length;
 var BARIS_DATA_AWAL = 5;
@@ -182,16 +182,15 @@ function doPost(e) {
     }
 
     if (aksi === 'rapikanKuantum') {
-      // Koreksi sekali jalan: kolom D (Kuantum) = kolom E (koli) x 10.
+      // Koreksi sekali jalan: kolom D = kolom C x pengali (saldo berjalan).
       var akhirKuantum = ringData ? ringData - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
       var diubahKuantum = 0;
       for (var rk = BARIS_DATA_AWAL; rk <= akhirKuantum; rk++) {
         var areaKuantum = sh.getRange(rk, 1, 1, JUMLAH_KOLOM).getValues()[0];
         if (String(areaKuantum[6] === null || areaKuantum[6] === undefined ? '' : areaKuantum[6]).trim() === '') continue;
-        var koliKuantum = _angka(areaKuantum[4]);
-        var nilaiD = _angka(areaKuantum[3]);
-        if (nilaiD !== koliKuantum * pengali) {
-          sh.getRange(rk, 4).setValue(koliKuantum * pengali);
+        var nilaiD = _angka(areaKuantum[2]) * pengali;
+        if (_angka(areaKuantum[3]) !== nilaiD) {
+          sh.getRange(rk, 4).setValue(nilaiD);
           diubahKuantum++;
         }
       }
@@ -278,7 +277,7 @@ function doPost(e) {
       }
       var ganti = _barisNormal(baru);
       isiEdit[ketemuEdit] = [
-        ganti[0], ganti[1], 0, 0, ganti[4], 0, ganti[6]
+        ganti[0], ganti[1], 0, 0, ganti[4], 0, ganti[6], ganti[7]
       ];
       var saldoEdit = 0;
       var bersihEdit = [];
@@ -287,7 +286,8 @@ function doPost(e) {
             String(x[1] || '').trim() === '' &&
             String(x[6] || '').trim() === '') return;
         var koliEdit = _angka(x[4]);
-        saldoEdit += koliEdit;
+        var keluarEdit = _angka(x[7]);
+        saldoEdit += koliEdit - keluarEdit;
         bersihEdit.push([
           bersihEdit.length + 1,
           _tanggal(x[1]),
@@ -295,7 +295,8 @@ function doPost(e) {
           saldoEdit * pengali,
           koliEdit,
           koliEdit * pengali,
-          _teks(x[6])
+          _teks(x[6]),
+          keluarEdit
         ]);
       });
       if (bersihEdit.length) {
@@ -394,7 +395,7 @@ function doPost(e) {
         .setFontColor('#000000')
         .setBorder(true, true, true, true, true, true, '#B7C9E2',
           SpreadsheetApp.BorderStyle.SOLID);
-      for (var k = 0; k <= 6; k++) {
+      for (var k = 0; k <= 7; k++) {
         if (k !== 1) sh.getRange(target + i, k + 1).setNumberFormat('#,##0');
       }
       sh.getRange(target + i, 2).setNumberFormat('@');
@@ -405,7 +406,7 @@ function doPost(e) {
       for (var k = 0; k < JUMLAH_KOLOM; k++) {
         if (x[k] === undefined || x[k] === null) x[k] = '';
       }
-      [0, 2, 3, 4, 5].forEach(function (k) {
+      [0, 2, 3, 4, 5, 7].forEach(function (k) {
         x[k] = _angka(x[k]);
       });
       x[1] = _tanggal(x[1]);
@@ -413,7 +414,7 @@ function doPost(e) {
     });
 
     rows.forEach(function (x) {
-      saldo += x[4];
+      saldo += x[4] - x[7];
       x[2] = saldo;
       x[3] = saldo * pengali;
       x[5] = x[4] * pengali;
@@ -509,7 +510,7 @@ function _formatTab(sh, pengali) {
   area.setBackground('#FFFFFF');
   area.setFontColor('#000000');
   for (var i = 0; i < luas; i++) {
-    for (var k = 0; k <= 6; k++) {
+    for (var k = 0; k <= 7; k++) {
       if (k !== 1) sh.getRange(BARIS_DATA_AWAL + i, k + 1).setNumberFormat('#,##0');
     }
     var selTanggal = sh.getRange(BARIS_DATA_AWAL + i, 2);
@@ -528,6 +529,7 @@ function _formatTab(sh, pengali) {
   sh.setColumnWidth(5, 165);
   sh.setColumnWidth(6, 120);
   sh.setColumnWidth(7, 165);
+  sh.setColumnWidth(8, 130);
   sh.setFrozenRows(4);
   _tulisRingkasan(sh, RINGKASAN, pengali);
   _tulisRekapTanggal(sh, RINGKASAN - 1, pengali);
@@ -568,7 +570,9 @@ function _tulisRingkasan(sh, ring, pengali) {
     'Jumlah Baris',
     'Total Hasil Rebag (Koli)',
     'Total Kuantum Hasil Rebag (KG)',
-    'Total Koli per Hari',
+    'Total Koli Masuk',
+    'Total Beras Keluar',
+    'Total Koli per Hari (netto)',
     'Total Kuantum per Hari (KG)'
   ];
   var rumus = [
@@ -577,7 +581,11 @@ function _tulisRingkasan(sh, ring, pengali) {
       'COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0)',
     '=C' + (h + 3) + '*' + pengali,
     '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')',
-    '=SUM(F' + BARIS_DATA_AWAL + ':F' + akhirData + ')'
+    '=SUM(H' + BARIS_DATA_AWAL + ':H' + akhirData + ')',
+    '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')-' +
+      'SUM(H' + BARIS_DATA_AWAL + ':H' + akhirData + ')',
+    '=(SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')-' +
+      'SUM(H' + BARIS_DATA_AWAL + ':H' + akhirData + '))*' + pengali
   ];
   for (var i = 0; i < label.length; i++) {
     var baris = h + 2 + i;
@@ -593,7 +601,7 @@ function _tulisRingkasan(sh, ring, pengali) {
     sh.setRowHeight(baris, 32);
   }
 
-  sh.getRange(h, 1, 7, 3).setBorder(
+  sh.getRange(h, 1, 9, 3).setBorder(
     true, true, true, true, true, true, '#D6B656', gaya);
 
   sh.getRange('A2').setFormula(
@@ -647,11 +655,9 @@ function _tulisRekapTanggal(sh, akhirData, pengali) {
       nama,
       '=COUNTIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
       '=SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
-        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r +
-        ',$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ',"' + '>0")',
-      '=ABS(SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
-        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r +
-        ',$E$' + BARIS_DATA_AWAL + ':$E$' + akhirData + ',"' + '<0"))',
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
+      '=SUMIFS($H$' + BARIS_DATA_AWAL + ':$H$' + akhirData +
+        ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$I' + r + ')',
       '=(K' + r + '-L' + r + ')*' + pengali
     ]]).setBackground(latar).setFontColor(biru)
       .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
@@ -887,7 +893,7 @@ function _barisNormal(r) {
   }
   return [
     _angka(x[0]), _tanggal(x[1]), _angka(x[2]), _angka(x[3]),
-    _angka(x[4]), _angka(x[5]), _teks(x[6])
+    _angka(x[4]), _angka(x[5]), _teks(x[6]), _angka(x[7])
   ];
 }
 
