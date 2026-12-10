@@ -645,7 +645,7 @@ function _tulisRingkasan(sh, ring, pengali) {
   ).setFontWeight('bold').setFontColor(biru).setHorizontalAlignment('center');
 }
 
-/** Rekap total rebag per tanggal (I:M). */
+/** Rekap total rebag per tanggal (J:M). */
 function _tulisRekapTanggal(sh, akhirData, pengali) {
   pengali = _pengali(pengali);
   if (akhirData < BARIS_DATA_AWAL) return;
@@ -711,6 +711,7 @@ function _tulisTumpukan(sh, akhirData, pengali) {
   sh.getRange('O2').setDataValidation(null);
   sh.getRange(1, 14, 200, 7).clear(); // N:T — N spasi, O:R tabel, S:T pembantu
 
+  sh.setColumnWidth(14, 30);
   sh.setColumnWidth(15, 130);
   sh.setColumnWidth(16, 130);
   sh.setColumnWidth(17, 130);
@@ -802,10 +803,10 @@ function _tulisTumpukan(sh, akhirData, pengali) {
     var latar = i % 2 ? kuning : '#FFFFFF';
     sh.getRange(r, 15, 1, 4).setValues([[
       nama,
-      '=COUNTIFS($G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$N' + r +
+      '=COUNTIFS($G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$O' + r +
         ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$P$2)',
       '=SUMIFS($E$' + BARIS_DATA_AWAL + ':$E$' + akhirData +
-        ',$G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$N' + r +
+        ',$G$' + BARIS_DATA_AWAL + ':$G$' + akhirData + ',$O' + r +
         ',$B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$P$2)',
       '=Q' + r + '*' + pengali
     ]]).setBackground(latar).setFontColor(biru)
