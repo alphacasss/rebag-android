@@ -38,7 +38,7 @@
 
 - [ ] **Step 1: Jalankan baseline mock** `node C:\Users\zoldy\AppData\Local\Temp\opencode\mock-debug.js`, simpan output. Expected: semua `OK`.
 
-- [ ] **Step 2: Ubah konstanta & teks** — `HEADER[4]` = `Koli Masuk / Keluar (−)`; catatan baris 3 = `Baris 4 = judul kolom. Baris 5 s/d 100 = kotak data.`; `APP_VERSION=21`, `APK_URL` ke `v21.0/RebagHarian-v21.0.apk`, `CATATAN_UPDATE` menyebut v21.0.
+- [ ] **Step 2: Ubah konstanta & teks** — `HEADER[4]` = `Koli Masuk / Keluar (-)` (hyphen ASCII); catatan baris 3 = `Baris 4 = judul kolom. Baris 5 s/d 100 = kotak data.`; `APP_VERSION=21`, `APK_URL` ke `v21.0/RebagHarian-v21.0.apk`, `CATATAN_UPDATE` menyebut v21.0.
 
 - [ ] **Step 3: Ubah `_tulisRekapTanggal()`** — clear `getRange(1, 8, 20, 6)` (H:M); width kolom 9–13; judul merge 5 kolom; header `['Tanggal','Jumlah Tumpukan','Koli Masuk','Keluar','Kuantum']`; rumus J=COUNTIF, K=SUMIFS E>0, L=ABS(SUMIFS E<0), M=`(K<r>-L<r>)*pengali`; format angka K:M; komentar `(I:M)`.
 

@@ -26,7 +26,7 @@ Tabel rekap per tanggal di sheet REBAG SPHP harus memperlihatkan beras keluar se
 3. Edit manual di sheet saja — tab baru dari `buat` tetap memakai template lama. Tidak dipilih.
 
 ## Desain implementasi (approach 1)
-- `HEADER` kolom E diubah menjadi `Koli Masuk / Keluar (−)`; catatan baris 3 menjadi `Baris 4 = judul kolom. Baris 5 s/d 100 = kotak data.`
+- `HEADER` kolom E diubah menjadi `Koli Masuk / Keluar (-)` (hyphen ASCII sengaja dipakai supaya aman saat regenerate file dengan UTF-8); catatan baris 3 menjadi `Baris 4 = judul kolom. Baris 5 s/d 100 = kotak data.`
 - `_tulisRekapTanggal()`: clear `H:M` (col 8, 6 kolom), width kolom 9–13, judul merge 5 kolom, header 5 nilai: `Tanggal | Jumlah Tumpukan | Koli Masuk | Keluar | Kuantum`.
 - Rumus per baris `r`:
   - J: `=COUNTIF($B$5:$B$akhir,$I<r>)`

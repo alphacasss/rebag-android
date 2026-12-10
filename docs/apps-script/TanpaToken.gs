@@ -1,7 +1,7 @@
 /**
  * REBAG HARIAN - Web App Apps Script
  * Template 7 kolom: No | Tanggal | Total Hasil Rebag | Kuantum |
- *                   Jumlah Koli per Hari | Kuantum | Lokasi Tumpukan
+ *                   Koli Masuk / Keluar (-) | Kuantum | Lokasi Tumpukan
  * Tanpa Google Cloud / OAuth Client. Token tidak diverifikasi.
  */
 var SPREADSHEET_ID = '17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI';
