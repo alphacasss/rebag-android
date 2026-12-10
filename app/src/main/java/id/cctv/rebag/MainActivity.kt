@@ -77,6 +77,12 @@ class MainActivity : Activity() {
             return hasil
         }
 
+        fun statSphp(data: List<Double>): Triple<Double, Double, Double> {
+            val masuk = data.filter { it > 0 }.sum()
+            val keluar = data.filter { it < 0 }.sumOf { -it }
+            return Triple(masuk, keluar, masuk - keluar)
+        }
+
         data class RingkasKeluar(
             val tanggal: String, val keluar: Double, val masuk: Double
         )

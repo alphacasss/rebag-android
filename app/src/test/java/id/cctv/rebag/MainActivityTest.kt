@@ -66,4 +66,18 @@ class MainActivityTest {
         assertEquals(10.0, hasil[0].masuk, 0.0)
         assertEquals(3.0, hasil[0].keluar, 0.0)
     }
+
+    @Test fun statSphpMenghitungMasukKeluarSisa() {
+        val s = MainActivity.statSphp(listOf(10.0, -3.0))
+        assertEquals(10.0, s.first, 0.0)
+        assertEquals(3.0, s.second, 0.0)
+        assertEquals(7.0, s.third, 0.0)
+    }
+
+    @Test fun statSphpTanpaKeluar() {
+        val s = MainActivity.statSphp(listOf(10.0))
+        assertEquals(10.0, s.first, 0.0)
+        assertEquals(0.0, s.second, 0.0)
+        assertEquals(10.0, s.third, 0.0)
+    }
 }
