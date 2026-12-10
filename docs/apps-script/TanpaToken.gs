@@ -115,6 +115,9 @@ function doPost(e) {
     }
 
     if (aksi === 'migrasiKeluar') {
+      if (body.pengali === undefined || body.pengali === null || body.pengali === '') {
+        return _out({ ok: false, error: 'pengali wajib diisi untuk migrasi.' });
+      }
       var shM = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
       if (!shM) return _out({ ok: false, error: 'Tab tidak ditemukan.' });
       var luasM = BARIS_DATA_AKHIR - BARIS_DATA_AWAL + 1;
@@ -186,7 +189,8 @@ function doPost(e) {
             _rapih(_angka(r[3])),
             _rapih(_angka(r[4])),
             _rapih(_angka(r[5])),
-            _teks(r[6])
+            _teks(r[6]),
+            _rapih(_angka(r[7]))
           ]);
         }
       });
@@ -707,7 +711,6 @@ function _tulisTumpukan(sh, akhirData, pengali) {
   // Validation lama di N2 (dropdown sebelum digeser) harus dihapus.
   sh.getRange('N2').setDataValidation(null);
   sh.getRange(1, 14, 200, 7).clear(); // N..T — area template publik (M dipakai rekap)
-  sh.getRange(46, 1, 18, 5).clear();
 
   sh.setColumnWidth(14, 130);
   sh.setColumnWidth(15, 130);
