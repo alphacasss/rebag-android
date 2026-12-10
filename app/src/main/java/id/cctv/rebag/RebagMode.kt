@@ -25,6 +25,9 @@ object RebagMode {
 
     fun pengali(mode: String): Int = if (key(mode) == SPHP) 5 else 10
 
+    fun masukKeluar(nilai: Double): Pair<Double, Double> =
+        if (nilai >= 0) nilai to 0.0 else 0.0 to -nilai
+
     fun sheetIdDariLink(teks: String?): String {
         val t = teks?.trim().orEmpty()
         return ID_DARI_LINK.find(t)?.groupValues?.get(1) ?: t

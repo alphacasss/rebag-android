@@ -77,4 +77,13 @@ class RebagModeTest {
             "https://docs.google.com/spreadsheets/d/ID_SAYA/edit?usp=sharing"))
         assertEquals("", RebagMode.sheetIdDariLink("  "))
     }
+
+    @Test fun masukKeluarDariNilaiNegatif() {
+        assertEquals(0.0 to 3.0, RebagMode.masukKeluar(-3.0))
+    }
+
+    @Test fun masukKeluarDariNilaiPositif() {
+        assertEquals(7.0 to 0.0, RebagMode.masukKeluar(7.0))
+        assertEquals(0.0 to 0.0, RebagMode.masukKeluar(0.0))
+    }
 }
