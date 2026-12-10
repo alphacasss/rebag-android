@@ -33,8 +33,8 @@ var HEADER = [
 ];
 var JUMLAH_KOLOM = HEADER.length;
 var BARIS_DATA_AWAL = 5;
-var BARIS_DATA_AKHIR = 34;
-var RINGKASAN = 38;
+var BARIS_DATA_AKHIR = 100;
+var RINGKASAN = 104;
 
 /** Cek koneksi, info update OTA, dan rapikan template. */
 function doGet(e) {
@@ -76,7 +76,7 @@ function doPost(e) {
     }
 
     var aksi = body.action || 'tambah';
-    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab') {
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan') {
       return _out({ ok: false, error: 'Tidak ada baris' });
     }
 
@@ -104,6 +104,14 @@ function doPost(e) {
       }
       ss.deleteSheet(shHapus);
       return _out({ ok: true, action: 'hapusTab', sheet: namaHapus });
+    }
+
+    if (aksi === 'bersihRingkasan') {
+      var shBersih = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      if (!shBersih) return _out({ ok: false, error: 'Tab tidak ditemukan.' });
+      shBersih.getRange(38, 1, 12, 20).clear();
+      _refreshRingkasan(shBersih, pengali);
+      return _out({ ok: true, action: 'bersihRingkasan' });
     }
 
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
@@ -372,14 +380,11 @@ function doPost(e) {
         tersedia++;
       }
     }
-    if (target !== -1 && ringData && body.rows.length > tersedia) {
-      // Slot kosong tidak cukup: sisip baris SEBELUM penulisan, jangan timpa ringkasan
-      sh.insertRowsBefore(ringData, body.rows.length - tersedia);
-    } else if (target === -1 && ringData) {
-      sh.insertRowsBefore(ringData, body.rows.length);
-      target = ringData;
-    } else if (target === -1) {
-      target = batasCari + 1;
+    // Jangan menyisip baris: tulis saja setelah slot terakhir.
+    // _refreshRingkasan akan memindahkan ringkasan ke bawah data terakhir.
+    var inserted = 0;
+    if (target === -1) {
+      target = ringData ? ringData : batasCari + 1;
     }
 
     // Baris baru (insert otomatis) putih, bergaris, format angka rapi
@@ -415,11 +420,18 @@ function doPost(e) {
       x[6] = _teks(x[6]);
     });
 
+    // Data yang tumbuh ke area ringkasan harus membuka merge dulu,
+    // kalau tidak kolom A:C tidak bisa ditulis.
+    if (ringData && target + rows.length - 1 >= ringData) {
+      sh.getRange(ringData, 1, 12, 3).breakApart();
+      sh.getRange(ringData, 1, 12, JUMLAH_KOLOM).clear();
+    }
     sh.getRange(target, 1, rows.length, JUMLAH_KOLOM).setValues(rows);
     _refreshRingkasan(sh, pengali);
     kunci.releaseLock();
     return _out({
-      ok: true, count: rows.length, target: target, dilewati: dilewati
+      ok: true, count: rows.length, target: target, dilewati: dilewati,
+      ring: ringData, batas: batasCari, tersedia: tersedia, inserted: inserted
     });
 
   } catch (err) {
@@ -800,7 +812,7 @@ function _refreshRingkasan(sh, pengali) {
     sh.insertRowsBefore(ring, RINGKASAN - ring);
     ring = RINGKASAN;
   }
-  if (!ring) ring = RINGKASAN;
+  if (!ring) ring = Math.max(RINGKASAN, sh.getLastRow() + 1);
 
   // Baris sisipan mewarisi format biru dari baris atas -> paksa putih & tanpa border
   sh.getRange(BARIS_DATA_AWAL, 1, ring - BARIS_DATA_AWAL, JUMLAH_KOLOM)
