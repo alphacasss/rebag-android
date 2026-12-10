@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("rebag", Context.MODE_PRIVATE) }
     private var rows = JSONArray()
     private var tanggal = hariIni()
+    private var tanggalKeluar = hariIni()
     private var mode = RebagMode.BANPANG
     private lateinit var btnBanpang: Button
     private lateinit var btnSphp: Button
@@ -43,15 +44,22 @@ class MainActivity : Activity() {
     private lateinit var statTotal: TextView
     private lateinit var statKuantum: TextView
     private lateinit var statKoli: TextView
+    private lateinit var statMasuk: TextView
+    private lateinit var statKeluar: TextView
+    private lateinit var statSisa: TextView
+    private lateinit var barisStatSphpLayout: LinearLayout
     private lateinit var tanggalButton: Button
+    private lateinit var tanggalKeluarButton: Button
     private lateinit var totalEdit: EditText
     private lateinit var koliEdit: EditText
     private lateinit var keluarEdit: EditText
-    private lateinit var keluarCard: LinearLayout
+    private lateinit var pengeluaranCard: LinearLayout
     private lateinit var kuantumText: TextView
     private lateinit var kuantumTotalText: TextView
     private lateinit var lokasiSpinner: Spinner
     private lateinit var daftarLayout: LinearLayout
+    private lateinit var daftarKeluarLayout: LinearLayout
+    private lateinit var daftarKeluarCard: LinearLayout
     private lateinit var keluarRingkasLayout: LinearLayout
     private lateinit var keluarRingkasCard: LinearLayout
 
@@ -267,6 +275,19 @@ class MainActivity : Activity() {
         barisStat.addView(s2.first)
         barisStat.addView(s3.first)
         ringkas.addView(barisStat)
+
+        val barisStatSphp = Ui.row(this)
+        val m1 = statCard("MASUK")
+        val m2 = statCard("KELUAR")
+        val m3 = statCard("SISA")
+        statMasuk = m1.second
+        statKeluar = m2.second
+        statSisa = m3.second
+        barisStatSphp.addView(m1.first)
+        barisStatSphp.addView(m2.first)
+        barisStatSphp.addView(m3.first)
+        barisStatSphpLayout = barisStatSphp
+        ringkas.addView(barisStatSphp)
         root.addView(ringkas)
 
         // Form
@@ -306,20 +327,6 @@ class MainActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
 
-        keluarCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        keluarCard.addView(Ui.section(this, "BERAS KELUAR PER HARI"))
-        keluarEdit = Ui.input(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "0"
-        }
-        keluarCard.addView(keluarEdit)
-        form.addView(keluarCard)
-        keluarEdit.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) { hitung() }
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-        })
-
         kuantumTotalText = Ui.hint(this, "Kuantum total rebag: 0 kg")
         form.addView(kuantumTotalText)
         kuantumText = Ui.hint(this, "Kuantum koli hari ini: 0 kg")
@@ -334,10 +341,39 @@ class MainActivity : Activity() {
         form.addView(Ui.hint(this, "Pilih A01.1.1 s/d D04.1.1"))
 
         form.addView(Ui.row(this,
-            Ui.button(this, "Simpan & Kirim", true) { simpan() },
+            Ui.button(this, "Simpan Rebag", true) { simpanJenis(false) },
             Ui.button(this, "Tarik Data", false) { tarik() }
         ))
         root.addView(form)
+
+        // Kartu pengeluaran — tetap di dalam menu SPHP
+        pengeluaranCard = Ui.card(this)
+        pengeluaranCard.addView(Ui.title(this, "PENGELUARAN"))
+        pengeluaranCard.addView(Ui.hint(this, "Beras yang dikeluarkan mengurangi total akumulasi."))
+        pengeluaranCard.addView(Ui.section(this, "TANGGAL PENGELUARAN"))
+        tanggalKeluarButton = Button(this).apply {
+            text = tanggalKeluar
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(Ui.DANGER)
+            background = Ui.pressable(Ui.DANGER_LIGHT, 10f, Ui.DANGER)
+            minimumHeight = dp(this@MainActivity, 46f)
+            setOnClickListener { pilihTanggalKeluar() }
+        }
+        pengeluaranCard.addView(tanggalKeluarButton)
+        pengeluaranCard.addView(Ui.section(this, "BERAS KELUAR"))
+        keluarEdit = Ui.input(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "0"
+        }
+        pengeluaranCard.addView(keluarEdit)
+        pengeluaranCard.addView(Ui.row(this,
+            Ui.button(this, "Simpan Pengeluaran", true) { simpanJenis(true) }
+        ).apply {
+            setPadding(dp(this@MainActivity, 0f), dp(this@MainActivity, 6f),
+                dp(this@MainActivity, 0f), dp(this@MainActivity, 0f))
+        })
+        root.addView(pengeluaranCard)
 
         // Clear data (hanya data lokal + sheet)
         val clearData = Ui.card(this)
@@ -352,13 +388,21 @@ class MainActivity : Activity() {
         ))
         root.addView(clearData)
 
-        // Daftar data
+        // Daftar rebag harian
         val daftar = Ui.card(this)
-        daftar.addView(Ui.title(this, "DATA TERSIMPAN"))
+        daftar.addView(Ui.title(this, "DATA REBAG HARIAN"))
         daftar.addView(Ui.hint(this, "Ketuk baris untuk edit • tombol Hapus menghapus data"))
         daftarLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         daftar.addView(daftarLayout)
         root.addView(daftar)
+
+        // Daftar pengeluaran (hanya SPHP)
+        daftarKeluarCard = Ui.card(this)
+        daftarKeluarCard.addView(Ui.title(this, "DATA PENGELUARAN"))
+        daftarKeluarCard.addView(Ui.hint(this, "Baris beras keluar (angka negatif di sheet)."))
+        daftarKeluarLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        daftarKeluarCard.addView(daftarKeluarLayout)
+        root.addView(daftarKeluarCard)
 
         // Ringkasan beras keluar per tanggal (hanya dipakai di mode SPHP)
         keluarRingkasCard = Ui.card(this)
@@ -386,6 +430,7 @@ class MainActivity : Activity() {
             .put("koli", koliEdit.text.toString())
             .put("keluar", keluarEdit.text.toString())
             .put("tanggal", tanggal)
+            .put("tanggalKeluar", tanggalKeluar)
             .put("lokasi", lokasiSpinner.selectedItem.toString())
         prefs.edit().putString(RebagMode.draftKey(mode), d.toString()).apply()
     }
@@ -396,7 +441,9 @@ class MainActivity : Activity() {
             koliEdit.setText("")
             keluarEdit.setText("")
             tanggal = hariIni()
+            tanggalKeluar = hariIni()
             tanggalButton.text = tanggal
+            tanggalKeluarButton.text = tanggalKeluar
             lokasiSpinner.setSelection(0)
             return
         }
@@ -405,7 +452,9 @@ class MainActivity : Activity() {
             koliEdit.setText(d.optString("koli", ""))
             keluarEdit.setText(d.optString("keluar", ""))
             tanggal = d.optString("tanggal", hariIni())
+            tanggalKeluar = d.optString("tanggalKeluar", hariIni())
             tanggalButton.text = tanggal
+            tanggalKeluarButton.text = tanggalKeluar
             val pos = LOKASI.indexOf(d.optString("lokasi", ""))
             lokasiSpinner.setSelection(if (pos >= 0) pos else 0)
         } catch (_: Exception) {
@@ -442,12 +491,18 @@ class MainActivity : Activity() {
             if (banpangAktif) Ui.ACCENT else null
         )
         btnSphp.setTextColor(if (banpangAktif) Ui.ACCENT_DARK else Color.WHITE)
-        if (::keluarCard.isInitialized) {
-            val sphpAktif = !banpangAktif
-            keluarCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
-            if (::keluarRingkasCard.isInitialized) {
-                keluarRingkasCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
-            }
+        val sphpAktif = !banpangAktif
+        if (::pengeluaranCard.isInitialized) {
+            pengeluaranCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
+        }
+        if (::daftarKeluarCard.isInitialized) {
+            daftarKeluarCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
+        }
+        if (::barisStatSphpLayout.isInitialized) {
+            barisStatSphpLayout.visibility = if (sphpAktif) View.VISIBLE else View.GONE
+        }
+        if (::keluarRingkasCard.isInitialized) {
+            keluarRingkasCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
         }
     }
 
@@ -511,6 +566,21 @@ class MainActivity : Activity() {
         ).show()
     }
 
+    private fun pilihTanggalKeluar() {
+        val cal = Calendar.getInstance()
+        try {
+            val p = tanggalKeluar.split("-").map { it.toInt() }
+            cal.set(p[2], p[1] - 1, p[0])
+        } catch (_: Exception) {}
+        DatePickerDialog(
+            this, { _, y, m, d ->
+                tanggalKeluar = "%02d-%02d-%04d".format(d, m + 1, y)
+                tanggalKeluarButton.text = tanggalKeluar
+            },
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
     private fun totalSebelumnya(): Double {
         if (rows.length() == 0) return 0.0
         val terakhir = rows.optJSONArray(rows.length() - 1) ?: return 0.0
@@ -527,20 +597,25 @@ class MainActivity : Activity() {
         kuantumText.text = "Kuantum koli hari ini: ${rapih(delta * RebagMode.pengali(mode))} kg"
     }
 
-    private fun simpan() {
+    private fun simpanJenis(keluarSaja: Boolean) {
         val teks = koliEdit.text.toString().trim()
         val teksKeluar = keluarEdit.text.toString().trim()
-        if (teks.isEmpty() && (mode != RebagMode.SPHP || teksKeluar.isEmpty())) {
-            statusText.text = "Isi Jumlah Koli per Hari atau Beras Keluar dulu."
+        if (keluarSaja && teksKeluar.isEmpty()) {
+            statusText.text = "Isi Beras Keluar dulu."
             return
         }
-        val deltas = deltasSimpan(mode, angka(teks), angka(teksKeluar))
+        if (!keluarSaja && teks.isEmpty()) {
+            statusText.text = "Isi Jumlah Koli per Hari dulu."
+            return
+        }
+        val koli = if (keluarSaja) 0.0 else angka(teks)
+        val keluar = if (keluarSaja) angka(teksKeluar) else 0.0
+        val deltas = deltasSimpan(mode, koli, keluar)
         if (deltas.isEmpty()) {
             statusText.text = "Isi jumlah lebih dari 0."
             return
         }
-        // Satu transaksi per baris: koli positif dan beras keluar negatif.
-        // Akumulasi di sheet tetap benar, dan ringkasan keluar tidak hilang.
+        val tanggalDipakai = if (keluarSaja) tanggalKeluar else tanggal
         var saldo = totalSebelumnya()
         val pengali = RebagMode.pengali(mode)
         val baru = JSONArray()
@@ -548,7 +623,7 @@ class MainActivity : Activity() {
             saldo += delta
             val baris = JSONArray()
                 .put((rows.length() + baru.length() + 1).toString())
-                .put(tanggal)
+                .put(tanggalDipakai)
                 .put(rapih(saldo))
                 .put(rapih(saldo * pengali))
                 .put(rapih(delta))
@@ -558,8 +633,7 @@ class MainActivity : Activity() {
             baru.put(baris)
         }
         prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
-        koliEdit.setText("")
-        keluarEdit.setText("")
+        if (keluarSaja) keluarEdit.setText("") else koliEdit.setText("")
         simpanDraft()
         refresh()
         hitung()
@@ -656,14 +730,21 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         daftarLayout.removeAllViews()
+        if (::daftarKeluarLayout.isInitialized) daftarKeluarLayout.removeAllViews()
         var hasil = 0.0
         var koli = 0.0
-        var kuantum = 0.0
+        val nilai = ArrayList<Double>()
+        val data = ArrayList<Pair<String, Double>>()
         for (i in 0 until rows.length()) {
             val b = rows.optJSONArray(i) ?: continue
-            koli += angka(b.optString(4))
-            kuantum += angka(b.optString(5))
-            daftarLayout.addView(barisView(b, i))
+            val isi = angka(b.optString(4))
+            koli += isi
+            nilai.add(isi)
+            data.add(b.optString(1) to isi)
+            if (mode == RebagMode.SPHP && isi < 0)
+                daftarKeluarLayout.addView(barisView(b, i))
+            else
+                daftarLayout.addView(barisView(b, i))
         }
         hasil = if (rows.length() > 0)
             angka(rows.optJSONArray(rows.length() - 1)?.optString(2)) else 0.0
@@ -673,14 +754,16 @@ class MainActivity : Activity() {
         if (daftarLayout.childCount == 0) {
             daftarLayout.addView(Ui.hint(this, "Belum ada data."))
         }
+        if (::daftarKeluarLayout.isInitialized && daftarKeluarLayout.childCount == 0) {
+            daftarKeluarLayout.addView(Ui.hint(this, "Belum ada pengeluaran."))
+        }
+        val s = statSphp(nilai)
+        statMasuk.text = rapih(s.first)
+        statKeluar.text = rapih(s.second)
+        statSisa.text = rapih(s.third)
 
         keluarRingkasLayout.removeAllViews()
         if (mode == RebagMode.SPHP) {
-            val data = ArrayList<Pair<String, Double>>()
-            for (i in 0 until rows.length()) {
-                val b = rows.optJSONArray(i) ?: continue
-                data.add(b.optString(1) to angka(b.optString(4)))
-            }
             val ringkas = ringkasKeluar(data)
             if (ringkas.isEmpty()) {
                 keluarRingkasLayout.addView(Ui.hint(this, "Belum ada data."))
