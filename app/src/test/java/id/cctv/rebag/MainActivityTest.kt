@@ -19,4 +19,13 @@ class MainActivityTest {
         assertEquals("Gagal: oops", MainActivity.pesanGagal("oops"))
         assertEquals("Gagal: oops", MainActivity.pesanGagal("oops", 500))
     }
+
+    @Test fun nettoKoliSphpMengurangiKeluar() {
+        assertEquals(7.0, MainActivity.nettoKoli("sphp", 10.0, 3.0), 0.0)
+        assertEquals(-3.0, MainActivity.nettoKoli("sphp", 0.0, 3.0), 0.0)
+    }
+
+    @Test fun nettoKoliBanpangAbaikanKeluar() {
+        assertEquals(10.0, MainActivity.nettoKoli("banpang", 10.0, 3.0), 0.0)
+    }
 }

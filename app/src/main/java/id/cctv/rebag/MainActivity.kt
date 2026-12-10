@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -45,6 +46,8 @@ class MainActivity : Activity() {
     private lateinit var tanggalButton: Button
     private lateinit var totalEdit: EditText
     private lateinit var koliEdit: EditText
+    private lateinit var keluarEdit: EditText
+    private lateinit var keluarCard: LinearLayout
     private lateinit var kuantumText: TextView
     private lateinit var kuantumTotalText: TextView
     private lateinit var lokasiSpinner: Spinner
@@ -60,6 +63,9 @@ class MainActivity : Activity() {
 
         fun rapih(n: Double): String =
             String.format(Locale.US, "%,.0f", n).replace(",", ".")
+
+        fun nettoKoli(mode: String, koli: Double, keluar: Double): Double =
+            if (RebagMode.key(mode) == RebagMode.SPHP) koli - keluar else koli
 
         fun pesanGagal(teks: String, httpStatus: Int = 0): String =
             if (httpStatus == 403 || teks.contains("permission", true) ||
@@ -267,6 +273,20 @@ class MainActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
 
+        keluarCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        keluarCard.addView(Ui.section(this, "BERAS KELUAR PER HARI"))
+        keluarEdit = Ui.input(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "0"
+        }
+        keluarCard.addView(keluarEdit)
+        form.addView(keluarCard)
+        keluarEdit.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) { hitung() }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+
         kuantumTotalText = Ui.hint(this, "Kuantum total rebag: 0 kg")
         form.addView(kuantumTotalText)
         kuantumText = Ui.hint(this, "Kuantum koli hari ini: 0 kg")
@@ -312,6 +332,7 @@ class MainActivity : Activity() {
         muatDraft()
         refresh()
         hitung()
+        updateModeUi()
 
         if (prefs.getBoolean("autoUpdate", true)) {
             UpdateManager(this).cek(false)
@@ -321,6 +342,7 @@ class MainActivity : Activity() {
     private fun simpanDraft() {
         val d = JSONObject()
             .put("koli", koliEdit.text.toString())
+            .put("keluar", keluarEdit.text.toString())
             .put("tanggal", tanggal)
             .put("lokasi", lokasiSpinner.selectedItem.toString())
         prefs.edit().putString(RebagMode.draftKey(mode), d.toString()).apply()
@@ -330,6 +352,7 @@ class MainActivity : Activity() {
         val teks = prefs.getString(RebagMode.draftKey(mode), null)
         if (teks.isNullOrBlank()) {
             koliEdit.setText("")
+            keluarEdit.setText("")
             tanggal = hariIni()
             tanggalButton.text = tanggal
             lokasiSpinner.setSelection(0)
@@ -338,12 +361,14 @@ class MainActivity : Activity() {
         try {
             val d = JSONObject(teks)
             koliEdit.setText(d.optString("koli", ""))
+            keluarEdit.setText(d.optString("keluar", ""))
             tanggal = d.optString("tanggal", hariIni())
             tanggalButton.text = tanggal
             val pos = LOKASI.indexOf(d.optString("lokasi", ""))
             lokasiSpinner.setSelection(if (pos >= 0) pos else 0)
         } catch (_: Exception) {
             koliEdit.setText("")
+            keluarEdit.setText("")
         }
     }
 
@@ -375,6 +400,10 @@ class MainActivity : Activity() {
             if (banpangAktif) Ui.ACCENT else null
         )
         btnSphp.setTextColor(if (banpangAktif) Ui.ACCENT_DARK else Color.WHITE)
+        if (::keluarCard.isInitialized) {
+            val sphpAktif = !banpangAktif
+            keluarCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
+        }
     }
 
     private fun statCard(label: String): Pair<LinearLayout, TextView> {
@@ -445,31 +474,37 @@ class MainActivity : Activity() {
 
     private fun hitung() {
         val koli = angka(koliEdit.text.toString())
-        val total = totalSebelumnya() + koli
+        val keluar = angka(keluarEdit.text.toString())
+        val delta = nettoKoli(mode, koli, keluar)
+        val total = totalSebelumnya() + delta
         totalEdit.setText(rapih(total))
         kuantumTotalText.text = "Kuantum total rebag: ${rapih(total * RebagMode.pengali(mode))} kg"
-        kuantumText.text = "Kuantum koli hari ini: ${rapih(koli * RebagMode.pengali(mode))} kg"
+        kuantumText.text = "Kuantum koli hari ini: ${rapih(delta * RebagMode.pengali(mode))} kg"
     }
 
     private fun simpan() {
         val teks = koliEdit.text.toString().trim()
-        if (teks.isEmpty()) {
-            statusText.text = "Isi Jumlah Koli per Hari dulu."
+        val teksKeluar = keluarEdit.text.toString().trim()
+        if (teks.isEmpty() && (mode != RebagMode.SPHP || teksKeluar.isEmpty())) {
+            statusText.text = "Isi Jumlah Koli per Hari atau Beras Keluar dulu."
             return
         }
         val koli = angka(teks)
+        val keluar = angka(teksKeluar)
+        val delta = nettoKoli(mode, koli, keluar)
         val total = angka(totalEdit.text.toString())
         val baris = JSONArray()
             .put((rows.length() + 1).toString())
             .put(tanggal)
             .put(rapih(total))
             .put(rapih(total * RebagMode.pengali(mode)))
-            .put(rapih(koli))
-            .put(rapih(koli * RebagMode.pengali(mode)))
+            .put(rapih(delta))
+            .put(rapih(delta * RebagMode.pengali(mode)))
             .put(lokasiSpinner.selectedItem.toString())
         rows.put(baris)
         prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
         koliEdit.setText("")
+        keluarEdit.setText("")
         simpanDraft()
         refresh()
         hitung()
@@ -598,8 +633,11 @@ class MainActivity : Activity() {
             setTextColor(Ui.TEXT)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
+        val isi = angka(b.optString(4))
+        val keterangan = if (mode == RebagMode.SPHP && isi < 0)
+            "Keluar ${rapih(-isi)}" else "Koli ${rapih(isi)}"
         info.addView(TextView(this).apply {
-            text = "Koli ${rapih(angka(b.optString(4)))} • Total ${rapih(angka(b.optString(2)))}"
+            text = "$keterangan • Total ${rapih(angka(b.optString(2)))}"
             textSize = 14f
             setTextColor(Ui.ACCENT_DARK)
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -668,13 +706,22 @@ class MainActivity : Activity() {
         }
         box.addView(tglBtn)
 
+        val (masukLama, keluarLama) = RebagMode.masukKeluar(angka(lama.optString(4)))
         box.addView(Ui.section(this, "JUMLAH KOLI PER HARI"))
         val koliEditDialog = Ui.input(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText(rapih(angka(lama.optString(4))))
+            setText(rapih(if (mode == RebagMode.SPHP) masukLama else angka(lama.optString(4))))
             hint = "0"
         }
         box.addView(koliEditDialog)
+        val keluarEditDialog: EditText? = if (mode == RebagMode.SPHP) {
+            box.addView(Ui.section(this, "BERAS KELUAR PER HARI"))
+            Ui.input(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(rapih(keluarLama))
+                hint = "0"
+            }.also { box.addView(it) }
+        } else null
 
         box.addView(Ui.section(this, "LOKASI TUMPUKAN"))
         val lokasiDialog = Spinner(this)
@@ -691,16 +738,17 @@ class MainActivity : Activity() {
             .setView(box)
             .setPositiveButton("Simpan") { _, _ ->
                 val teks = koliEditDialog.text.toString().trim()
-                if (teks.isEmpty()) {
-                    statusText.text = "Isi jumlah koli dulu."
+                val teksKeluar = keluarEditDialog?.text?.toString()?.trim().orEmpty()
+                if (teks.isEmpty() && (mode != RebagMode.SPHP || teksKeluar.isEmpty())) {
+                    statusText.text = "Isi jumlah koli atau beras keluar dulu."
                     return@setPositiveButton
                 }
-                val koli = angka(teks)
+                val delta = nettoKoli(mode, angka(teks), angka(teksKeluar))
                 val baru = JSONArray()
                     .put(lama.optString(0))
                     .put(tgl)
                     .put("0").put(rapih(angka(lama.optString(2)) * RebagMode.pengali(mode)))
-                    .put(rapih(koli)).put(rapih(koli * RebagMode.pengali(mode)))
+                    .put(rapih(delta)).put(rapih(delta * RebagMode.pengali(mode)))
                     .put(lokasiDialog.selectedItem.toString())
                 rows.put(index, baru)
                 rehitungTotal()
