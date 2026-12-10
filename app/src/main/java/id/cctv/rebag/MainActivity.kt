@@ -78,11 +78,17 @@ class MainActivity : Activity() {
         fun nettoKoli(mode: String, koli: Double, keluar: Double): Double =
             if (RebagMode.key(mode) == RebagMode.SPHP) koli - keluar else koli
 
-        fun deltasSimpan(mode: String, koli: Double, keluar: Double): List<Double> {
-            if (RebagMode.key(mode) != RebagMode.SPHP) return listOf(koli)
-            val hasil = ArrayList<Double>()
-            if (koli > 0) hasil.add(koli)
-            if (keluar > 0) hasil.add(-keluar)
+        fun deltasSimpan(mode: String, koli: Double, keluar: Double): List<Pair<Double, Double>> {
+            if (RebagMode.key(mode) != RebagMode.SPHP) return listOf(koli to 0.0)
+            val hasil = ArrayList<Pair<Double, Double>>()
+            if (koli > 0) hasil.add(koli to 0.0)
+            if (keluar > 0) hasil.add(0.0 to keluar)
+            return hasil
+        }
+
+        fun normalisasiBaris(b: JSONArray): JSONArray {
+            val hasil = JSONArray(b.toString())
+            while (hasil.length() < 8) hasil.put("0")
             return hasil
         }
 
@@ -102,11 +108,10 @@ class MainActivity : Activity() {
             val tanggal: String, val keluar: Double, val masuk: Double
         )
 
-        fun ringkasKeluar(data: List<Pair<String, Double>>): List<RingkasKeluar> {
+        fun ringkasKeluar(data: List<Triple<String, Double, Double>>): List<RingkasKeluar> {
             val hasil = LinkedHashMap<String, RingkasKeluar>()
-            for ((tgl, isi) in data) {
+            for ((tgl, masuk, keluar) in data) {
                 val tanggal = normalisasiTanggal(tgl)
-                val (masuk, keluar) = RebagMode.masukKeluar(isi)
                 val lama = hasil[tanggal] ?: RingkasKeluar(tanggal, 0.0, 0.0)
                 hasil[tanggal] = RingkasKeluar(
                     tanggal, lama.keluar + keluar, lama.masuk + masuk
@@ -635,16 +640,17 @@ class MainActivity : Activity() {
         var saldo = totalSebelumnya()
         val pengali = RebagMode.pengali(mode)
         val baru = JSONArray()
-        for (delta in deltas) {
-            saldo += delta
+        for ((e, h) in deltas) {
+            saldo += e - h
             val baris = JSONArray()
                 .put((rows.length() + baru.length() + 1).toString())
                 .put(tanggalDipakai)
                 .put(rapih(saldo))
                 .put(rapih(saldo * pengali))
-                .put(rapih(delta))
-                .put(rapih(delta * pengali))
-                .put(lokasiSpinner.selectedItem.toString())
+                .put(rapih(e))
+                .put(rapih(e * pengali))
+                .put(if (h > 0) "KELUAR" else lokasiSpinner.selectedItem.toString())
+                .put(rapih(h))
             rows.put(baris)
             baru.put(baris)
         }
@@ -675,10 +681,11 @@ class MainActivity : Activity() {
 
             var baru = 0
             for (i in 0 until data.length()) {
-                val b = data.optJSONArray(i) ?: continue
-                if (b.length() < 7 || angka(b.optString(0)) == 0.0 ||
-                    b.optString(6).trim().isEmpty()
+                val mentah = data.optJSONArray(i) ?: continue
+                if (mentah.length() < 7 || angka(mentah.optString(0)) == 0.0 ||
+                    mentah.optString(6).trim().isEmpty()
                 ) continue
+                val b = normalisasiBaris(mentah)
                 if (jumlahSama(target, b) <= jumlahSamaSebelum(data, i, b)) {
                     val bNormal = JSONArray().apply {
                         put(b.optString(0))
@@ -688,6 +695,7 @@ class MainActivity : Activity() {
                         put(b.optString(4))
                         put(b.optString(5))
                         put(b.optString(6))
+                        put(b.optString(7))
                     }
                     target.put(bNormal)
                     baru++
@@ -733,12 +741,13 @@ class MainActivity : Activity() {
     }
 
     private fun sama(a: JSONArray, b: JSONArray): Boolean {
-        if (a.length() < 7 || b.length() < 7) return false
-        for (i in 0 until 7) {
+        val x = normalisasiBaris(a)
+        val y = normalisasiBaris(b)
+        for (i in 0 until 8) {
             val sama = if (i == 1 || i == 6)
-                a.optString(i).trim() == b.optString(i).trim()
+                x.optString(i).trim() == y.optString(i).trim()
             else
-                angka(a.optString(i)) == angka(b.optString(i))
+                angka(x.optString(i)) == angka(y.optString(i))
             if (!sama) return false
         }
         return true
@@ -750,14 +759,20 @@ class MainActivity : Activity() {
         var hasil = 0.0
         var koli = 0.0
         val nilai = ArrayList<Double>()
-        val data = ArrayList<Pair<String, Double>>()
+        val data = ArrayList<Triple<String, Double, Double>>()
         for (i in 0 until rows.length()) {
-            val b = rows.optJSONArray(i) ?: continue
-            val isi = angka(b.optString(4))
-            koli += isi
-            nilai.add(isi)
-            data.add(b.optString(1) to isi)
-            if (mode == RebagMode.SPHP && isi < 0)
+            val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
+            var masuk = angka(b.optString(4))
+            var keluar = angka(b.optString(7))
+            if (mode == RebagMode.SPHP && masuk < 0) {
+                keluar = -masuk
+                masuk = 0.0
+            }
+            val netto = masuk - keluar
+            koli += netto
+            nilai.add(netto)
+            data.add(Triple(b.optString(1), masuk, keluar))
+            if (mode == RebagMode.SPHP && keluar > 0)
                 daftarKeluarLayout.addView(barisView(b, i))
             else
                 daftarLayout.addView(barisView(b, i))
@@ -796,7 +811,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun barisView(b: JSONArray, index: Int): LinearLayout {
+    private fun barisView(mentah: JSONArray, index: Int): LinearLayout {
+        val b = normalisasiBaris(mentah)
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -809,9 +825,14 @@ class MainActivity : Activity() {
             setTextColor(Ui.TEXT)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
-        val isi = angka(b.optString(4))
-        val keterangan = if (mode == RebagMode.SPHP && isi < 0)
-            "Keluar ${rapih(-isi)}" else "Koli ${rapih(isi)}"
+        var masuk = angka(b.optString(4))
+        var keluar = angka(b.optString(7))
+        if (mode == RebagMode.SPHP && masuk < 0) {
+            keluar = -masuk
+            masuk = 0.0
+        }
+        val keterangan = if (mode == RebagMode.SPHP && keluar > 0)
+            "Keluar ${rapih(keluar)}" else "Koli ${rapih(masuk)}"
         info.addView(TextView(this).apply {
             text = "$keterangan • Total ${rapih(angka(b.optString(2)))}"
             textSize = 14f
@@ -836,17 +857,25 @@ class MainActivity : Activity() {
     private fun rehitungTotal() {
         var saldo = 0.0
         for (i in 0 until rows.length()) {
-            val b = rows.optJSONArray(i) ?: continue
-            val koli = angka(b.optString(4))
-            saldo += koli
+            val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
+            var masuk = angka(b.optString(4))
+            var keluar = angka(b.optString(7))
+            if (mode == RebagMode.SPHP && masuk < 0) {
+                keluar = -masuk
+                masuk = 0.0
+            }
+            saldo += masuk - keluar
             b.put(2, rapih(saldo))
             b.put(3, rapih(saldo * RebagMode.pengali(mode)))
-            b.put(5, rapih(koli * RebagMode.pengali(mode)))
+            b.put(4, rapih(masuk))
+            b.put(5, rapih(masuk * RebagMode.pengali(mode)))
+            b.put(7, rapih(keluar))
+            rows.put(i, b)
         }
     }
 
     private fun editBaris(index: Int) {
-        val lama = rows.optJSONArray(index) ?: return
+        val lama = normalisasiBaris(rows.optJSONArray(index) ?: return)
         var tgl = lama.optString(1)
 
         val box = LinearLayout(this).apply {
@@ -882,12 +911,16 @@ class MainActivity : Activity() {
         }
         box.addView(tglBtn)
 
-        val nilaiLama = angka(lama.optString(4))
-        val (masukLama, keluarLama) = RebagMode.masukKeluar(nilaiLama)
-        val editKeluar = mode == RebagMode.SPHP && nilaiLama < 0
+        var masukLama = angka(lama.optString(4))
+        var keluarLama = angka(lama.optString(7))
+        if (mode == RebagMode.SPHP && masukLama < 0) {
+            keluarLama = -masukLama
+            masukLama = 0.0
+        }
+        val editKeluar = mode == RebagMode.SPHP && keluarLama > 0
         val koliEditDialog: EditText? = if (editKeluar) null else Ui.input(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText(rapih(if (mode == RebagMode.SPHP) masukLama else nilaiLama))
+            setText(rapih(masukLama))
             hint = "0"
         }
         if (koliEditDialog != null) {
@@ -924,13 +957,15 @@ class MainActivity : Activity() {
                     statusText.text = "Isi jumlah koli atau beras keluar dulu."
                     return@setPositiveButton
                 }
-                val delta = nettoKoli(mode, angka(teks), angka(teksKeluar))
+                val eBaru = angka(teks)
+                val hBaru = angka(teksKeluar)
                 val baru = JSONArray()
                     .put(lama.optString(0))
                     .put(tgl)
                     .put("0").put(rapih(angka(lama.optString(2)) * RebagMode.pengali(mode)))
-                    .put(rapih(delta)).put(rapih(delta * RebagMode.pengali(mode)))
-                    .put(lokasiDialog.selectedItem.toString())
+                    .put(rapih(eBaru)).put(rapih(eBaru * RebagMode.pengali(mode)))
+                    .put(if (hBaru > 0) "KELUAR" else lokasiDialog.selectedItem.toString())
+                    .put(rapih(hBaru))
                 rows.put(index, baru)
                 rehitungTotal()
                 prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()

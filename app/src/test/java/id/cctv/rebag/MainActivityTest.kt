@@ -29,11 +29,11 @@ class MainActivityTest {
         assertEquals(10.0, MainActivity.nettoKoli("banpang", 10.0, 3.0), 0.0)
     }
 
-    @Test fun ringkasKeluarMengelompokPerTanggal() {
+    @Test fun ringkasKeluarMasukDanKeluar() {
         val hasil = MainActivity.ringkasKeluar(listOf(
-            "09-12-2026" to -3.0,
-            "09-12-2026" to 5.0,
-            "10-12-2026" to -2.0
+            Triple("09-12-2026", 0.0, 3.0),
+            Triple("09-12-2026", 5.0, 0.0),
+            Triple("10-12-2026", 0.0, 2.0)
         ))
         assertEquals(2, hasil.size)
         assertEquals("09-12-2026", hasil[0].tanggal)
@@ -44,24 +44,26 @@ class MainActivityTest {
     }
 
     @Test fun ringkasKeluarMenormalkanTanggal() {
-        val hasil = MainActivity.ringkasKeluar(listOf("2026-12-01" to -1.0))
+        val hasil = MainActivity.ringkasKeluar(listOf(Triple("2026-12-01", 0.0, 1.0)))
         assertEquals("01-12-2026", hasil[0].tanggal)
         assertEquals(1.0, hasil[0].keluar, 0.0)
     }
 
-    @Test fun simpanSphpMemisahKoliDanKeluarJadiDuaBaris() {
-        assertEquals(listOf(10.0, -3.0), MainActivity.deltasSimpan("sphp", 10.0, 3.0))
-        assertEquals(listOf(-3.0), MainActivity.deltasSimpan("sphp", 0.0, 3.0))
-        assertEquals(listOf(10.0), MainActivity.deltasSimpan("sphp", 10.0, 0.0))
+    @Test fun deltasSimpanSphpMemisahKolom() {
+        assertEquals(listOf(10.0 to 0.0, 0.0 to 3.0),
+            MainActivity.deltasSimpan("sphp", 10.0, 3.0))
+        assertEquals(listOf(0.0 to 3.0), MainActivity.deltasSimpan("sphp", 0.0, 3.0))
+        assertEquals(listOf(10.0 to 0.0), MainActivity.deltasSimpan("sphp", 10.0, 0.0))
     }
 
     @Test fun simpanBanpangTidakMembuatBarisKeluar() {
-        assertEquals(listOf(10.0), MainActivity.deltasSimpan("banpang", 10.0, 3.0))
+        assertEquals(listOf(10.0 to 0.0), MainActivity.deltasSimpan("banpang", 10.0, 3.0))
     }
 
     @Test fun acceptanceKoliSepuluhKeluarTiga() {
         val deltas = MainActivity.deltasSimpan("sphp", 10.0, 3.0)
-        val hasil = MainActivity.ringkasKeluar(deltas.map { "09-12-2026" to it })
+        val hasil = MainActivity.ringkasKeluar(
+            deltas.map { Triple("09-12-2026", it.first, it.second) })
         assertEquals(1, hasil.size)
         assertEquals(10.0, hasil[0].masuk, 0.0)
         assertEquals(3.0, hasil[0].keluar, 0.0)
