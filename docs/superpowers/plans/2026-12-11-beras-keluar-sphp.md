@@ -105,4 +105,8 @@
 
 - [ ] **Step 3: Rilis GitHub** buat Release v18.0 + upload APK binary.
 
-- [ ] **Step 4: Uji HP** — mode SPHP: koli 10 + keluar 3 → total naik 7; baris sheet E=7; ringkasan tanggal keluar 3; Banpang tidak ada input keluar.
+- [ ] **Step 4: Uji HP** — mode SPHP: koli 10 + keluar 3 → total naik 7; dua baris tanggal sama (E=10 dan E=−3); ringkasan tanggal keluar 3 dan masuk 10; Banpang tidak ada input keluar.
+
+## Post-review correction (v19.0)
+
+Reviewer found the one-row netto encoding dropped `keluar` whenever `koli` was filled too, so the acceptance case above could not pass. Ruling: **one transaction per row**. `MainActivity.deltasSimpan()` returns `[koli, -keluar]` in SPHP; `simpan()` writes one sheet row per delta; `editBaris()` shows only the input matching the row's sign. Regression tests added: `simpanSphpMemisahKoliDanKeluarJadiDuaBaris`, `simpanBanpangTidakMembuatBarisKeluar`, `acceptanceKoliSepuluhKeluarTiga`. Fixed in v19.0 because OTA reads only the first numeric segment of the tag (v18.0.1 would still read as 18). Apps Script unchanged.

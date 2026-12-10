@@ -48,4 +48,22 @@ class MainActivityTest {
         assertEquals("01-12-2026", hasil[0].tanggal)
         assertEquals(1.0, hasil[0].keluar, 0.0)
     }
+
+    @Test fun simpanSphpMemisahKoliDanKeluarJadiDuaBaris() {
+        assertEquals(listOf(10.0, -3.0), MainActivity.deltasSimpan("sphp", 10.0, 3.0))
+        assertEquals(listOf(-3.0), MainActivity.deltasSimpan("sphp", 0.0, 3.0))
+        assertEquals(listOf(10.0), MainActivity.deltasSimpan("sphp", 10.0, 0.0))
+    }
+
+    @Test fun simpanBanpangTidakMembuatBarisKeluar() {
+        assertEquals(listOf(10.0), MainActivity.deltasSimpan("banpang", 10.0, 3.0))
+    }
+
+    @Test fun acceptanceKoliSepuluhKeluarTiga() {
+        val deltas = MainActivity.deltasSimpan("sphp", 10.0, 3.0)
+        val hasil = MainActivity.ringkasKeluar(deltas.map { "09-12-2026" to it })
+        assertEquals(1, hasil.size)
+        assertEquals(10.0, hasil[0].masuk, 0.0)
+        assertEquals(3.0, hasil[0].keluar, 0.0)
+    }
 }

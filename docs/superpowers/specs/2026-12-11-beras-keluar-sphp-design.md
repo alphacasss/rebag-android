@@ -15,21 +15,21 @@ Di menu **Rebag SPHP** saja, pengguna bisa mencatat beras yang keluar per hari. 
 - Tidak mengubah kuantum: SPHP tetap ×5, Banpang ×10.
 
 ## Constraints
-- Format sheet tetap 7 kolom. Baris disimpan dengan kolom E = `koli masuk − beras keluar`. Bila negatif, itu berarti beras keluar.
-- `hitung()`, `simpan()`, `rehitungTotal()`, `editBaris()` memakai nilai E yang sudah netto.
-- Data lama dengan E positif tetap terbaca sebagai koli masuk.
+- Format sheet tetap 7 kolom. **Satu transaksi per baris**: koli masuk ditulis sebagai E positif, beras keluar sebagai E negatif. bila keduanya diisi bersamaan, `simpan()` menulis dua baris bertanggal sama. Ini menjaga ringkasan keluar tidak hilang (rilis v18.0 pernah menulis E netto satu baris dan merusak informasi keluar).
+- `hitung()` memakai `koli − keluar` hanya untuk pratinjau total; `simpan()` menulis tiap delta sebagai baris terpisah; `rehitungTotal()` tetap menjumlahkan E.
+- Data lama dengan E positif tetap terbaca sebagai koli masuk; baris E negatif dibaca sebagai keluar.
 
 ## Approaches
-1. **Koli negatif (dipilih).** Input keluar disimpan sebagai nilai negatif di kolom E yang sudah ada; ringkasan per tanggal dihitung di aplikasi dari baris E<0. Trade-off: di sheet angka keluar tampil negatif, tetapi tidak ada perubahan script/template.
+1. **Baris negatif (dipilih).** Input keluar disimpan sebagai baris tersendiri dengan E negatif di kolom yang sudah ada; ringkasan per tanggal dihitung di aplikasi dari baris E<0. Trade-off: dua transaksi pada tanggal sama memakai dua baris, tetapi ringkasan tetap benar dan tidak ada perubahan script/template.
 2. Kolom ke-8 "Beras Keluar". Lebih jelas di sheet, tapi mengubah format, script, kedua mode, dan butuh deploy ulang. Tidak dipilih karena risiko regresi.
 
 ## Desain implementasi
-- `MainActivity`: field `keluarEdit` (EditText, `InputType.TYPE_CLASS_NUMBER`) ditambahkan di form, `visibility` hanya `VISIBLE` saat `mode == SPHP`. `hitung()` memakai `delta = koli - keluar` untuk total dan kuantum. `simpan()` menulis `delta` ke kolom E dan `delta * pengali` ke F.
-- `editBaris()`: dialog edit di mode SPHP memisahkan nilai E lama menjadi `masuk = max(E,0)` dan `keluar = max(-E,0)`; dua input muncul; saat simpan ditulis netto kembali. `rehitungTotal()` tetap menjumlahkan E netto.
+- `MainActivity`: field `keluarEdit` (EditText, `InputType.TYPE_CLASS_NUMBER`) ditambahkan di form, `visibility` hanya `VISIBLE` saat `mode == SPHP`. `hitung()` memakai `delta = koli - keluar` untuk pratinjau total dan kuantum. `simpan()` memakai `deltasSimpan()` yang menghasilkan `[koli, -keluar]` di SPHP, lalu menulis tiap nilai sebagai satu baris E/F.
+- `editBaris()`: baris E negatif menampilkan hanya input keluar, baris E positif hanya input koli; simpan menulis satu delta sesuai jenis baris. `rehitungTotal()` tetap menjumlahkan E.
 - Ringkasan: kartu baru `KELUAR PER TANGGAL` hanya di SPHP, berisi satu baris per tanggal unik: tanggal | total keluar (positif) | total masuk. Di-update dari `refresh()`.
 - `gantiMode()` mengisi/menyembunyikan field dan kartu sesuai mode.
-- Versi aplikasi naik ke 18.0; rilis GitHub v18.0 dengan APK. Apps Script tidak berubah.
+- Versi dirilis v18.0, lalu diperbaiki di v19.0 karena v18.0 menulis E netto satu baris sehingga keluar hilang dari ringkasan. Apps Script tidak berubah di kedua rilis.
 
 ## Yang tersisa untuk builder
-- Uji: input koli 10 + keluar 3 → total naik 7; baris sheet E=7; ringkasan tanggal menunjukkan keluar 3; mode Banpang tidak punya input keluar.
-- Build, install via OTA, rilis v18.0.
+- Uji: input koli 10 + keluar 3 → total naik 7; dua baris tanggal sama (E=10 dan E=−3); ringkasan tanggal menunjukkan keluar 3 dan masuk 10; mode Banpang tidak punya input keluar.
+- Build, install via OTA, rilis v19.0 (v18.0 sudah live dan perlu ditimpa oleh versi lebih tinggi).

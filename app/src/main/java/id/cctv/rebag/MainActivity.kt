@@ -69,6 +69,14 @@ class MainActivity : Activity() {
         fun nettoKoli(mode: String, koli: Double, keluar: Double): Double =
             if (RebagMode.key(mode) == RebagMode.SPHP) koli - keluar else koli
 
+        fun deltasSimpan(mode: String, koli: Double, keluar: Double): List<Double> {
+            if (RebagMode.key(mode) != RebagMode.SPHP) return listOf(koli)
+            val hasil = ArrayList<Double>()
+            if (koli > 0) hasil.add(koli)
+            if (keluar > 0) hasil.add(-keluar)
+            return hasil
+        }
+
         data class RingkasKeluar(
             val tanggal: String, val keluar: Double, val masuk: Double
         )
@@ -520,19 +528,29 @@ class MainActivity : Activity() {
             statusText.text = "Isi Jumlah Koli per Hari atau Beras Keluar dulu."
             return
         }
-        val koli = angka(teks)
-        val keluar = angka(teksKeluar)
-        val delta = nettoKoli(mode, koli, keluar)
-        val total = angka(totalEdit.text.toString())
-        val baris = JSONArray()
-            .put((rows.length() + 1).toString())
-            .put(tanggal)
-            .put(rapih(total))
-            .put(rapih(total * RebagMode.pengali(mode)))
-            .put(rapih(delta))
-            .put(rapih(delta * RebagMode.pengali(mode)))
-            .put(lokasiSpinner.selectedItem.toString())
-        rows.put(baris)
+        val deltas = deltasSimpan(mode, angka(teks), angka(teksKeluar))
+        if (deltas.isEmpty()) {
+            statusText.text = "Isi jumlah lebih dari 0."
+            return
+        }
+        // Satu transaksi per baris: koli positif dan beras keluar negatif.
+        // Akumulasi di sheet tetap benar, dan ringkasan keluar tidak hilang.
+        var saldo = totalSebelumnya()
+        val pengali = RebagMode.pengali(mode)
+        val baru = JSONArray()
+        for (delta in deltas) {
+            saldo += delta
+            val baris = JSONArray()
+                .put((rows.length() + baru.length() + 1).toString())
+                .put(tanggal)
+                .put(rapih(saldo))
+                .put(rapih(saldo * pengali))
+                .put(rapih(delta))
+                .put(rapih(delta * pengali))
+                .put(lokasiSpinner.selectedItem.toString())
+            rows.put(baris)
+            baru.put(baris)
+        }
         prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
         koliEdit.setText("")
         keluarEdit.setText("")
@@ -540,7 +558,7 @@ class MainActivity : Activity() {
         refresh()
         hitung()
 
-        post("tambah", JSONArray().put(baris)) { resp, _ ->
+        post("tambah", baru) { resp, _ ->
             statusText.text = if (resp.optBoolean("ok"))
                 "Terkirim ${resp.optInt("count")} baris ke sheet."
             else pesanGagal(resp.optString("error"))
@@ -759,22 +777,27 @@ class MainActivity : Activity() {
         }
         box.addView(tglBtn)
 
-        val (masukLama, keluarLama) = RebagMode.masukKeluar(angka(lama.optString(4)))
-        box.addView(Ui.section(this, "JUMLAH KOLI PER HARI"))
-        val koliEditDialog = Ui.input(this).apply {
+        val nilaiLama = angka(lama.optString(4))
+        val (masukLama, keluarLama) = RebagMode.masukKeluar(nilaiLama)
+        val editKeluar = mode == RebagMode.SPHP && nilaiLama < 0
+        val koliEditDialog: EditText? = if (editKeluar) null else Ui.input(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText(rapih(if (mode == RebagMode.SPHP) masukLama else angka(lama.optString(4))))
+            setText(rapih(if (mode == RebagMode.SPHP) masukLama else nilaiLama))
             hint = "0"
         }
-        box.addView(koliEditDialog)
-        val keluarEditDialog: EditText? = if (mode == RebagMode.SPHP) {
-            box.addView(Ui.section(this, "BERAS KELUAR PER HARI"))
-            Ui.input(this).apply {
-                inputType = InputType.TYPE_CLASS_NUMBER
-                setText(rapih(keluarLama))
-                hint = "0"
-            }.also { box.addView(it) }
+        if (koliEditDialog != null) {
+            box.addView(Ui.section(this, "JUMLAH KOLI PER HARI"))
+            box.addView(koliEditDialog)
+        }
+        val keluarEditDialog: EditText? = if (editKeluar) Ui.input(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(rapih(keluarLama))
+            hint = "0"
         } else null
+        if (keluarEditDialog != null) {
+            box.addView(Ui.section(this, "BERAS KELUAR PER HARI"))
+            box.addView(keluarEditDialog)
+        }
 
         box.addView(Ui.section(this, "LOKASI TUMPUKAN"))
         val lokasiDialog = Spinner(this)
@@ -790,9 +813,9 @@ class MainActivity : Activity() {
             .setTitle("Edit data")
             .setView(box)
             .setPositiveButton("Simpan") { _, _ ->
-                val teks = koliEditDialog.text.toString().trim()
+                val teks = koliEditDialog?.text?.toString()?.trim().orEmpty()
                 val teksKeluar = keluarEditDialog?.text?.toString()?.trim().orEmpty()
-                if (teks.isEmpty() && (mode != RebagMode.SPHP || teksKeluar.isEmpty())) {
+                if (teks.isEmpty() && teksKeluar.isEmpty()) {
                     statusText.text = "Isi jumlah koli atau beras keluar dulu."
                     return@setPositiveButton
                 }
