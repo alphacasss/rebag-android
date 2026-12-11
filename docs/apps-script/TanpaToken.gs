@@ -50,7 +50,7 @@ function doGet(e) {
     var pengali = _pengali(e && e.parameter ? e.parameter.pengali : 10);
     var ss = _bukaSS(e && e.parameter ? e.parameter.spreadsheetId : '');
     var sh = _pastikanTab(ss, e && e.parameter.sheet ? e.parameter.sheet : NAMA_TAB, pengali);
-    _refreshRingkasan(sh, pengali);
+    _refreshRingkasanRingan(sh, pengali);
     return _out({
       ok: true,
       status: 'Rebag Web App aktif',
@@ -142,7 +142,7 @@ function doPost(e) {
         y[5] = _angka(y[4]) * pengali;
       }
       shM.getRange(BARIS_DATA_AWAL, 1, luasM, JUMLAH_KOLOM).setValues(isiM);
-      _refreshRingkasan(shM, pengali);
+      _refreshRingkasanRingan(shM, pengali);
       return _out({ ok: true, action: 'migrasiKeluar', diubah: diubahM });
     }
 
@@ -198,7 +198,7 @@ function doPost(e) {
       }
       ketemu.sort(function (x, y) { return y - x; });
       ketemu.forEach(function (r) { sh.deleteRow(r); });
-      _refreshRingkasan(sh, pengali);
+      _refreshRingkasanRingan(sh, pengali);
       return _out({ ok: true, count: ketemu.length, action: 'hapus' });
     }
 
@@ -248,7 +248,7 @@ function doPost(e) {
           diubahD++;
         }
       }
-      _refreshRingkasan(sh, pengali);
+      _refreshRingkasanRingan(sh, pengali);
       return _out({ ok: true, action: 'rapikanD', count: diubahD });
     }
 
@@ -342,7 +342,7 @@ function doPost(e) {
         sh.getRange(BARIS_DATA_AWAL, 1, bersihEdit.length, JUMLAH_KOLOM)
           .setValues(bersihEdit);
       }
-      _refreshRingkasan(sh, pengali);
+      _refreshRingkasanRingan(sh, pengali);
       return _out({ ok: true, count: 1, action: 'edit' });
     }
 
@@ -364,7 +364,7 @@ function doPost(e) {
         sh.getRange(r2, 1, 1, JUMLAH_KOLOM).setBackground('#ffffff');
         sh.getRange(r2, 2).setNumberFormat('@');
       }
-      _refreshRingkasan(sh, pengali);
+      _refreshRingkasanRingan(sh, pengali);
       return _out({ ok: true, count: jumlah, action: 'clear' });
     }
 
@@ -468,7 +468,7 @@ function doPost(e) {
       sh.getRange(ringData, 1, 12, JUMLAH_KOLOM).clear();
     }
     sh.getRange(target, 1, rows.length, JUMLAH_KOLOM).setValues(rows);
-    _refreshRingkasan(sh, pengali);
+    _refreshRingkasanRingan(sh, pengali);
     kunci.releaseLock();
     return _out({
       ok: true, count: rows.length, target: target, dilewati: dilewati,
@@ -717,6 +717,7 @@ function _tulisTumpukan(sh, akhirData, pengali) {
 
   // Validation lama di P2 (dropdown sebelum digeser) harus dihapus.
   sh.getRange('P2').setDataValidation(null);
+  sh.getRange('Q2').setDataValidation(null);
   sh.getRange(1, 15, 200, 7).clear(); // O:U — O spasi, P:S tabel, T:U pembantu
 
   sh.setColumnWidth(15, 30);
@@ -882,6 +883,16 @@ function _refreshRingkasan(sh, pengali) {
   _tulisTumpukan(sh, ring - 1, pengali);
   sh.hideColumns(20); // T pembantu
   sh.hideColumns(21); // U pembantu
+}
+
+/** Segarkan ringkasan + rekap saja. Dipakai setiap tambah/edit/hapus supaya cepat. */
+function _refreshRingkasanRingan(sh, pengali) {
+  pengali = _pengali(pengali);
+  var ring = _cariRingkasan(sh);
+  if (!ring) ring = Math.max(RINGKASAN, sh.getLastRow() + 1);
+  sh.getRange(ring, 1, 12, JUMLAH_KOLOM).clear();
+  _tulisRingkasan(sh, ring, pengali);
+  _tulisRekapTanggal(sh, ring - 1, pengali);
 }
 
 function _teks(x) {
