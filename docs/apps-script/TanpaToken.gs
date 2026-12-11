@@ -575,8 +575,8 @@ function _formatTab(sh, pengali) {
   _tulisRingkasan(sh, RINGKASAN, pengali);
   _tulisRekapTanggal(sh, RINGKASAN - 1, pengali);
   _tulisTumpukan(sh, RINGKASAN - 1, pengali);
-  sh.hideColumns(19);
-  sh.hideColumns(20);
+  sh.hideColumns(20); // T pembantu
+  sh.hideColumns(21); // U pembantu
 }
 
 /** Tulis tabel ringkasan di bawah area data. */
@@ -719,7 +719,6 @@ function _tulisTumpukan(sh, akhirData, pengali) {
   sh.getRange('P2').setDataValidation(null);
   sh.getRange(1, 15, 200, 7).clear(); // O:U — O spasi, P:S tabel, T:U pembantu
 
-  sh.setColumnWidth(14, 30);
   sh.setColumnWidth(15, 30);
   sh.setColumnWidth(16, 130);
   sh.setColumnWidth(17, 130);
@@ -881,8 +880,8 @@ function _refreshRingkasan(sh, pengali) {
   _tulisRingkasan(sh, ring, pengali);
   _tulisRekapTanggal(sh, ring - 1, pengali);
   _tulisTumpukan(sh, ring - 1, pengali);
-  sh.hideColumns(19);
-  sh.hideColumns(20);
+  sh.hideColumns(20); // T pembantu
+  sh.hideColumns(21); // U pembantu
 }
 
 function _teks(x) {
