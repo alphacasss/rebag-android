@@ -501,9 +501,9 @@ function _pastikanTab(ss, nama, pengali) {
     return sh;
   }
 
-  // Sheet publik: jangan pernah menghapus data sheet yang sudah ada.
-  // Format ulang area template saja, tanpa sh.clear() dan tanpa migrasi 5 kolom.
-  _formatTab(sh, pengali);
+  // Sheet sudah ada: jangan format ulang di setiap aksi — itu yang bikin
+  // tambah/edit/hapus lambat > 30 detik dan memicu error validasi lama.
+  // Gunakan aksi 'format' bila memang ingin memasang ulang template.
   return sh;
 }
 
