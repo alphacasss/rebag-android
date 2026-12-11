@@ -66,6 +66,8 @@ class MainActivity : Activity() {
     private lateinit var keluarRingkasCard: LinearLayout
 
     companion object {
+        private const val URL_WEB_APP =
+            "https://script.google.com/macros/s/AKfycbyzIpsMy5SenXlhsk_Fp0ANOuqH2C7lALM-YGCwhqVx6DwxdLKz1cMKXogr8mLWWYdm/exec"
         private val LOKASI = ('A'..'D').flatMap { h -> (1..4).map { n -> "%c%02d.1.1".format(h, n) } }
 
         fun hariIni(): String = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(Date())
@@ -107,6 +109,11 @@ class MainActivity : Activity() {
 
         fun bersihkanKeterangan(teks: String?): String =
             (teks ?: "").trim().take(60)
+
+        fun urlWebApp(tersimpan: String?): String {
+            val t = tersimpan?.trim().orEmpty()
+            return if (t.isBlank() || t.contains("AKfycbxjOFDff84")) URL_WEB_APP else t
+        }
 
         data class RingkasKeluar(
             val tanggal: String, val keluar: Double, val masuk: Double
@@ -1052,8 +1059,7 @@ class MainActivity : Activity() {
         action: String, data: JSONArray,
         extra: JSONObject? = null, cb: (JSONObject, String) -> Unit
     ) {
-        val url = prefs.getString("url", "")?.trim().orEmpty()
-            .ifBlank { "https://script.google.com/macros/s/AKfycbxjOFDff84XTZWwwjoLyYuA-2aqQruuxdf8AdlVd4OhMgCYRlIrBGKsvzigCQ2k44lk/exec" }
+        val url = urlWebApp(prefs.getString("url", ""))
         if (!url.startsWith("https://")) {
             statusText.text = "Buka Pengaturan dan isi URL Web App dulu."
             Toast.makeText(this, "URL Web App belum diisi.", Toast.LENGTH_SHORT).show()

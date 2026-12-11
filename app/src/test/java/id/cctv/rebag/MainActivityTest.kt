@@ -98,4 +98,12 @@ class MainActivityTest {
         assertEquals("", MainActivity.bersihkanKeterangan(null))
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
     }
+
+    @Test fun urlLamaDigantiUrlWebAppBaru() {
+        val lama = "https://script.google.com/macros/s/AKfycbxjOFDff84XTZWwwjoLyYuA-2aqQruuxdf8AdlVd4OhMgCYRlIrBGKsvzigCQ2k44lk/exec"
+        val hasil = MainActivity.urlWebApp(lama)
+        assertEquals(true, hasil.contains("AKfycbyzIpsMy5"))
+        assertEquals(true, MainActivity.urlWebApp(null).contains("AKfycbyzIpsMy5"))
+        assertEquals("https://adat/exec", MainActivity.urlWebApp(" https://adat/exec "))
+    }
 }
