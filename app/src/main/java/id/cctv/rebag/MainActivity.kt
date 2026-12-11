@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var totalEdit: EditText
     private lateinit var koliEdit: EditText
     private lateinit var keluarEdit: EditText
+    private lateinit var keluarKetEdit: EditText
     private lateinit var pengeluaranCard: LinearLayout
     private lateinit var kuantumText: TextView
     private lateinit var kuantumTotalText: TextView
@@ -88,7 +89,7 @@ class MainActivity : Activity() {
 
         fun normalisasiBaris(b: JSONArray): JSONArray {
             val hasil = JSONArray(b.toString())
-            while (hasil.length() < 8) hasil.put("0")
+            while (hasil.length() < 9) hasil.put(if (hasil.length() == 8) "" else "0")
             return hasil
         }
 
@@ -103,6 +104,9 @@ class MainActivity : Activity() {
 
         fun labelSimpan(mode: String): String =
             if (RebagMode.key(mode) == RebagMode.SPHP) "Simpan Rebag" else "Simpan & Kirim"
+
+        fun bersihkanKeterangan(teks: String?): String =
+            (teks ?: "").trim().take(60)
 
         data class RingkasKeluar(
             val tanggal: String, val keluar: Double, val masuk: Double
@@ -380,6 +384,12 @@ class MainActivity : Activity() {
             hint = "0"
         }
         pengeluaranCard.addView(keluarEdit)
+        pengeluaranCard.addView(Ui.section(this, "KETERANGAN"))
+        keluarKetEdit = Ui.input(this).apply {
+            hint = "Misal: dibeli pak RT"
+            isSingleLine = true
+        }
+        pengeluaranCard.addView(keluarKetEdit)
         keluarEdit.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { hitung() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -447,6 +457,7 @@ class MainActivity : Activity() {
         val d = JSONObject()
             .put("koli", koliEdit.text.toString())
             .put("keluar", keluarEdit.text.toString())
+            .put("keterangan", keluarKetEdit.text.toString())
             .put("tanggal", tanggal)
             .put("tanggalKeluar", tanggalKeluar)
             .put("lokasi", lokasiSpinner.selectedItem.toString())
@@ -458,6 +469,7 @@ class MainActivity : Activity() {
         if (teks.isNullOrBlank()) {
             koliEdit.setText("")
             keluarEdit.setText("")
+            keluarKetEdit.setText("")
             tanggal = hariIni()
             tanggalKeluar = hariIni()
             tanggalButton.text = tanggal
@@ -469,6 +481,7 @@ class MainActivity : Activity() {
             val d = JSONObject(teks)
             koliEdit.setText(d.optString("koli", ""))
             keluarEdit.setText(d.optString("keluar", ""))
+            keluarKetEdit.setText(d.optString("keterangan", ""))
             tanggal = d.optString("tanggal", hariIni())
             tanggalKeluar = d.optString("tanggalKeluar", hariIni())
             tanggalButton.text = tanggal
@@ -478,6 +491,7 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             koliEdit.setText("")
             keluarEdit.setText("")
+            keluarKetEdit.setText("")
         }
     }
 
@@ -637,6 +651,8 @@ class MainActivity : Activity() {
             return
         }
         val tanggalDipakai = if (keluarSaja) tanggalKeluar else tanggal
+        val keteranganDipakai = if (keluarSaja)
+            bersihkanKeterangan(keluarKetEdit.text.toString()) else ""
         var saldo = totalSebelumnya()
         val pengali = RebagMode.pengali(mode)
         val baru = JSONArray()
@@ -651,11 +667,15 @@ class MainActivity : Activity() {
                 .put(rapih(e * pengali))
                 .put(if (h > 0) "KELUAR" else lokasiSpinner.selectedItem.toString())
                 .put(rapih(h))
+                .put(keteranganDipakai)
             rows.put(baris)
             baru.put(baris)
         }
         prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
-        if (keluarSaja) keluarEdit.setText("") else koliEdit.setText("")
+        if (keluarSaja) {
+            keluarEdit.setText("")
+            keluarKetEdit.setText("")
+        } else koliEdit.setText("")
         simpanDraft()
         refresh()
         hitung()
@@ -696,6 +716,7 @@ class MainActivity : Activity() {
                         put(b.optString(5))
                         put(b.optString(6))
                         put(b.optString(7))
+                        put(b.optString(8))
                     }
                     target.put(bNormal)
                     baru++
@@ -743,8 +764,8 @@ class MainActivity : Activity() {
     private fun sama(a: JSONArray, b: JSONArray): Boolean {
         val x = normalisasiBaris(a)
         val y = normalisasiBaris(b)
-        for (i in 0 until 8) {
-            val sama = if (i == 1 || i == 6)
+        for (i in 0 until 9) {
+            val sama = if (i == 1 || i == 6 || i == 8)
                 x.optString(i).trim() == y.optString(i).trim()
             else
                 angka(x.optString(i)) == angka(y.optString(i))
@@ -831,16 +852,24 @@ class MainActivity : Activity() {
             keluar = -masuk
             masuk = 0.0
         }
-        val keterangan = if (mode == RebagMode.SPHP && keluar > 0)
+        val keteranganNilai = if (mode == RebagMode.SPHP && keluar > 0)
             "Keluar ${rapih(keluar)}" else "Koli ${rapih(masuk)}"
         info.addView(TextView(this).apply {
-            text = "$keterangan • Total ${rapih(angka(b.optString(2)))}"
+            text = "$keteranganNilai • Total ${rapih(angka(b.optString(2)))}"
             textSize = 14f
             setTextColor(Ui.ACCENT_DARK)
             setTypeface(null, android.graphics.Typeface.BOLD)
             background = Ui.rounded(Ui.ACCENT_LIGHT, 8f)
             setPadding(dp(context, 8f), dp(context, 4f), dp(context, 8f), dp(context, 4f))
         })
+        val catatan = b.optString(8).trim()
+        if (catatan.isNotEmpty()) {
+            info.addView(TextView(this).apply {
+                text = catatan
+                textSize = 12f
+                setTextColor(Ui.MUTED)
+            })
+        }
         return Ui.row(
             this, info,
             Ui.chip(this, "Ubah") { editBaris(index) },
@@ -936,6 +965,15 @@ class MainActivity : Activity() {
             box.addView(Ui.section(this, "BERAS KELUAR PER HARI"))
             box.addView(keluarEditDialog)
         }
+        val ketEditDialog: EditText? = if (editKeluar) Ui.input(this).apply {
+            setText(lama.optString(8))
+            hint = "Keterangan"
+            isSingleLine = true
+        } else null
+        if (ketEditDialog != null) {
+            box.addView(Ui.section(this, "KETERANGAN"))
+            box.addView(ketEditDialog)
+        }
 
         box.addView(Ui.section(this, "LOKASI TUMPUKAN"))
         val lokasiDialog = Spinner(this)
@@ -959,6 +997,8 @@ class MainActivity : Activity() {
                 }
                 val eBaru = angka(teks)
                 val hBaru = angka(teksKeluar)
+                val ketBaru = if (editKeluar)
+                    bersihkanKeterangan(ketEditDialog?.text?.toString()) else ""
                 val baru = JSONArray()
                     .put(lama.optString(0))
                     .put(tgl)
@@ -966,6 +1006,7 @@ class MainActivity : Activity() {
                     .put(rapih(eBaru)).put(rapih(eBaru * RebagMode.pengali(mode)))
                     .put(if (hBaru > 0) "KELUAR" else lokasiDialog.selectedItem.toString())
                     .put(rapih(hBaru))
+                    .put(ketBaru)
                 rows.put(index, baru)
                 rehitungTotal()
                 prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()

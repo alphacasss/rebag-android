@@ -92,4 +92,10 @@ class MainActivityTest {
         assertEquals("Simpan Rebag", MainActivity.labelSimpan("sphp"))
         assertEquals("Simpan & Kirim", MainActivity.labelSimpan("banpang"))
     }
+
+    @Test fun keteranganDibersihkanDanDibatasi() {
+        assertEquals("Dibeli pak RT", MainActivity.bersihkanKeterangan("  Dibeli pak RT  "))
+        assertEquals("", MainActivity.bersihkanKeterangan(null))
+        assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
+    }
 }
