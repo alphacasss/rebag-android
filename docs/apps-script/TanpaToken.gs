@@ -146,6 +146,36 @@ function doPost(e) {
       return _out({ ok: true, action: 'migrasiKeluar', diubah: diubahM });
     }
 
+    // baca tidak boleh memformat ulang sheet — itu yang bikin lambat sampai timeout.
+    if (aksi === 'baca') {
+      var shBaca = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      if (!shBaca) return _out({ ok: true, rows: [], count: 0, action: 'baca' });
+      var ringBaca = _cariRingkasan(shBaca);
+      var akhirBaca = ringBaca ? ringBaca - 1
+        : Math.max(shBaca.getLastRow(), BARIS_DATA_AKHIR);
+      var isiBaca = shBaca.getRange(BARIS_DATA_AWAL, 1,
+        Math.max(1, akhirBaca - BARIS_DATA_AWAL + 1), JUMLAH_KOLOM).getValues();
+      var keluar = [];
+      isiBaca.forEach(function (r) {
+        var kosong = r.every(function (x) {
+          return String(x === null || x === undefined ? '' : x).trim() === '';
+        });
+        if (!kosong) {
+          keluar.push([
+            String(Math.round(_angka(r[0]))),
+            _tanggal(r[1]),
+            _rapih(_angka(r[2])),
+            _rapih(_angka(r[3])),
+            _rapih(_angka(r[4])),
+            _rapih(_angka(r[5])),
+            _teks(r[6]),
+            _rapih(_angka(r[7]))
+          ]);
+        }
+      });
+      return _out({ ok: true, rows: keluar, count: keluar.length, action: 'baca' });
+    }
+
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
     var ringData = _cariRingkasan(sh);
 
@@ -169,32 +199,6 @@ function doPost(e) {
       ketemu.forEach(function (r) { sh.deleteRow(r); });
       _refreshRingkasan(sh, pengali);
       return _out({ ok: true, count: ketemu.length, action: 'hapus' });
-    }
-
-    if (aksi === 'baca') {
-      var akhirBaca = ringData ? ringData - 1
-        : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
-      var isiBaca = sh.getRange(BARIS_DATA_AWAL, 1,
-        Math.max(1, akhirBaca - BARIS_DATA_AWAL + 1), JUMLAH_KOLOM).getValues();
-      var keluar = [];
-      isiBaca.forEach(function (r) {
-        var kosong = r.every(function (x) {
-          return String(x === null || x === undefined ? '' : x).trim() === '';
-        });
-        if (!kosong) {
-          keluar.push([
-            String(Math.round(_angka(r[0]))),
-            _tanggal(r[1]),
-            _rapih(_angka(r[2])),
-            _rapih(_angka(r[3])),
-            _rapih(_angka(r[4])),
-            _rapih(_angka(r[5])),
-            _teks(r[6]),
-            _rapih(_angka(r[7]))
-          ]);
-        }
-      });
-      return _out({ ok: true, rows: keluar, count: keluar.length, action: 'baca' });
     }
 
     if (aksi === 'setdate') {
