@@ -20,6 +20,23 @@ class ScriptContractTest {
     }
 
     @Test
+    fun keduaSkripMendukungMigrasiDanHapusEdit() {
+        val token = listOf(
+            "function _samaKeluar",
+            "aksi === 'migrasiPemisahan'",
+            "dipindah:",
+            "var shClearK"
+        )
+        skrip.forEach { file ->
+            assertTrue("File skrip tidak ada: $file", file.exists())
+            val isi = file.readText()
+            token.forEach { t ->
+                assertTrue("$file tidak mengandung '$t'", isi.contains(t))
+            }
+        }
+    }
+
+    @Test
     fun keduaSkripMendukungAksiPengeluaran() {
         val token = listOf(
             "aksi === 'bacaPengeluaran'",

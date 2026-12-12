@@ -232,6 +232,68 @@ function doPost(e) {
       return _out({ ok: true, action: 'setSaldo', baris: targetSaldo });
     }
 
+    // Pindahkan baris KELUAR lama dari tab pemasukan ke tab PENGELUARAN.
+    if (aksi === 'migrasiPemisahan') {
+      var shMigrasi = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      if (!shMigrasi) return _out({ ok: false, error: 'Tab pemasukan tidak ditemukan.' });
+      var kunciM = LockService.getScriptLock();
+      try {
+        kunciM.waitLock(30000);
+      } catch (err) {
+        return _out({ ok: false, error: 'Sheet sedang dipakai. Coba lagi.' });
+      }
+      var ringM = _cariRingkasan(shMigrasi);
+      var akhirM = ringM ? ringM - 1 : Math.max(shMigrasi.getLastRow(), BARIS_DATA_AKHIR);
+      var luasM = Math.max(1, akhirM - BARIS_DATA_AWAL + 1);
+      var isiM = shMigrasi.getRange(BARIS_DATA_AWAL, 1, luasM, JUMLAH_KOLOM).getValues();
+      var pindahM = [];
+      var tinggalM = [];
+      var saldoM = 0;
+      for (var iM = 0; iM < isiM.length; iM++) {
+        var xM = isiM[iM];
+        if (_teks(xM[0]).trim() === '' && _teks(xM[1]).trim() === '') continue;
+        saldoM += _angka(xM[4]) - _angka(xM[7]);
+        if (_angka(xM[7]) > 0 || _teks(xM[6]).toUpperCase() === 'KELUAR') {
+          pindahM.push([_angka(xM[0]), _tanggal(xM[1]),
+            _angka(xM[7]), _teks(xM[8])]);
+        } else {
+          xM[2] = saldoM;
+          xM[3] = saldoM * pengali;
+          xM[7] = 0;
+          xM[8] = '';
+          tinggalM.push(xM);
+        }
+      }
+      if (!pindahM.length) {
+        kunciM.releaseLock();
+        return _out({ ok: true, action: 'migrasiPemisahan', dipindah: 0 });
+      }
+      shMigrasi.getRange(BARIS_DATA_AWAL, 1, luasM, JUMLAH_KOLOM).clear();
+      if (tinggalM.length) {
+        shMigrasi.getRange(BARIS_DATA_AWAL, 1, tinggalM.length, JUMLAH_KOLOM)
+          .setFontSize(10).setValues(tinggalM);
+      }
+      var shTujuan = _pastikanTabKeluar(ss);
+      var ringTujuan = _cariRingkasan(shTujuan);
+      var akhirTujuan = ringTujuan ? ringTujuan - 1
+        : Math.max(shTujuan.getLastRow(), BARIS_DATA_AKHIR);
+      var targetTujuan = BARIS_DATA_AWAL;
+      for (var tM = BARIS_DATA_AWAL; tM <= akhirTujuan; tM++) {
+        var kosongM = shTujuan.getRange(tM, 1, 1, 4).getValues()[0]
+          .every(function (v) {
+            return String(v === null || v === undefined ? '' : v).trim() === '';
+          });
+        if (kosongM) break;
+        targetTujuan = tM + 1;
+      }
+      shTujuan.getRange(targetTujuan, 1, pindahM.length, 4)
+        .setFontSize(10).setValues(pindahM);
+      _refreshRingkasanRingan(shMigrasi, pengali);
+      _refreshRingkasanPengeluaran(shTujuan, pengali);
+      kunciM.releaseLock();
+      return _out({ ok: true, action: 'migrasiPemisahan', dipindah: pindahM.length });
+    }
+
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
     var ringData = _cariRingkasan(sh);
 
@@ -288,6 +350,30 @@ function doPost(e) {
     }
 
     if (aksi === 'hapus') {
+      if (body.sheet === NAMA_TAB_KELUAR) {
+        var shHapusK = _pastikanTabKeluar(ss);
+        var ringHapusK = _cariRingkasan(shHapusK);
+        var akhirHapusK = ringHapusK ? ringHapusK - 1
+          : Math.max(shHapusK.getLastRow(), BARIS_DATA_AWAL);
+        var isiHapusK = shHapusK.getRange(BARIS_DATA_AWAL, 1,
+          Math.max(1, akhirHapusK - BARIS_DATA_AWAL + 1), 4).getValues();
+        var dicariHapusK = body.rows.map(_barisNormal);
+        var ketemuHapusK = [];
+        for (var ha = 0; ha < isiHapusK.length; ha++) {
+          for (var hb = 0; hb < dicariHapusK.length; hb++) {
+            if (_samaKeluar(isiHapusK[ha], dicariHapusK[hb])) {
+              ketemuHapusK.push(BARIS_DATA_AWAL + ha);
+              dicariHapusK.splice(hb, 1);
+              break;
+            }
+          }
+        }
+        ketemuHapusK.sort(function (x, y) { return y - x; });
+        ketemuHapusK.forEach(function (r) { shHapusK.deleteRow(r); });
+        _refreshRingkasanPengeluaran(shHapusK, pengali);
+        return _out({ ok: true, count: ketemuHapusK.length,
+          action: 'hapus', sheet: NAMA_TAB_KELUAR });
+      }
       var dicari = body.rows.map(_barisNormal);
       var akhir = ringData ? ringData - 1
         : Math.max(sh.getLastRow(), BARIS_DATA_AWAL);
@@ -401,6 +487,36 @@ function doPost(e) {
     }
 
     if (aksi === 'edit') {
+      if (body.sheet === NAMA_TAB_KELUAR) {
+        var lamaK = body.lama;
+        var baruK = body.baru;
+        if (!lamaK || !baruK) {
+          return _out({ ok: false, error: 'Data edit tidak lengkap' });
+        }
+        var shEditK = _pastikanTabKeluar(ss);
+        var ringEditK = _cariRingkasan(shEditK);
+        var akhirEditK = ringEditK ? ringEditK - 1
+          : Math.max(shEditK.getLastRow(), BARIS_DATA_AWAL);
+        var isiEditK = shEditK.getRange(BARIS_DATA_AWAL, 1,
+          Math.max(1, akhirEditK - BARIS_DATA_AWAL + 1), 4).getValues();
+        var ketemuEditK = -1;
+        for (var ek = 0; ek < isiEditK.length; ek++) {
+          if (_samaKeluar(isiEditK[ek], lamaK)) {
+            ketemuEditK = ek;
+            break;
+          }
+        }
+        if (ketemuEditK < 0) {
+          return _out({ ok: false, error: 'Baris tidak ditemukan di sheet' });
+        }
+        var gantiK = _barisNormal(baruK);
+        shEditK.getRange(BARIS_DATA_AWAL + ketemuEditK, 1, 1, 4).setValues([[
+          _angka(gantiK[0]), _tanggal(gantiK[1]),
+          _angka(gantiK[7]), _teks(gantiK[8])
+        ]]).setFontSize(10);
+        _refreshRingkasanPengeluaran(shEditK, pengali);
+        return _out({ ok: true, count: 1, action: 'edit', sheet: NAMA_TAB_KELUAR });
+      }
       var lama = body.lama;
       var baru = body.baru;
       if (!lama || !baru) {
@@ -454,6 +570,25 @@ function doPost(e) {
     }
 
     if (aksi === 'clear') {
+      if (body.sheet === NAMA_TAB_KELUAR) {
+        var shClearK = _pastikanTabKeluar(ss);
+        var ringClearK = _cariRingkasan(shClearK);
+        var akhirClearK = ringClearK ? ringClearK - 1
+          : Math.max(shClearK.getLastRow(), BARIS_DATA_AWAL);
+        var jumlahClearK = 0;
+        for (var rc = akhirClearK; rc >= BARIS_DATA_AWAL; rc--) {
+          var isiClearK = shClearK.getRange(rc, 1, 1, 4).getValues()[0];
+          if (isiClearK.some(function (v) {
+            return String(v || '').trim() !== '';
+          })) {
+            shClearK.deleteRow(rc);
+            jumlahClearK++;
+          }
+        }
+        _refreshRingkasanPengeluaran(shClearK, pengali);
+        return _out({ ok: true, count: jumlahClearK,
+          action: 'clear', sheet: NAMA_TAB_KELUAR });
+      }
       // Hapus semua baris data (biar sinkron dengan Hapus Semua di Android)
       var akhirData = ringData ? ringData - 1
         : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
@@ -1200,6 +1335,15 @@ function _sama(a, b) {
     if (x[i] !== y[i]) return false;
   }
   return true;
+}
+
+/** Cocokkan baris tab pengeluaran (A:D) dengan baris aplikasi (0,1,7,8). */
+function _samaKeluar(isi, dicari) {
+  var x = _barisNormal(dicari);
+  return _angka(isi[0]) === _angka(x[0]) &&
+    _tanggal(isi[1]) === _tanggal(x[1]) &&
+    _angka(isi[2]) === _angka(x[7]) &&
+    _teks(isi[3]) === _teks(x[8]);
 }
 
 function _out(obj) {
