@@ -6,6 +6,7 @@
  */
 var SPREADSHEET_ID = '17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI';
 var NAMA_TAB = 'REBAG HARIAN';
+var NAMA_TAB_KELUAR = 'PENGELUARAN';
 
 /** Buka file spreadsheet yang diminta; kosong = file bawaan (Windows). */
 function _bukaSS(id) {
@@ -76,7 +77,7 @@ function doPost(e) {
     }
 
     var aksi = body.action || 'tambah';
-    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar') {
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar' && aksi !== 'setSaldo' && aksi !== 'bacaPengeluaran' && aksi !== 'migrasiPemisahan') {
       return _out({ ok: false, error: 'Tidak ada baris' });
     }
 
@@ -432,6 +433,7 @@ function doPost(e) {
       var barisBaru = sh.getRange(target + i, 1, 1, JUMLAH_KOLOM);
       barisBaru.setBackground('#ffffff')
         .setFontColor('#000000')
+        .setFontSize(10)
         .setBorder(true, true, true, true, true, true, '#B7C9E2',
           SpreadsheetApp.BorderStyle.SOLID);
       for (var k = 0; k <= 8; k++) {
@@ -549,6 +551,7 @@ function _formatTab(sh, pengali) {
   area.setBorder(true, true, true, true, true, true, '#B7C9E2', gaya);
   area.setBackground('#FFFFFF');
   area.setFontColor('#000000');
+  area.setFontSize(10);
   for (var i = 0; i < luas; i++) {
     for (var k = 0; k <= 8; k++) {
       if (k !== 1 && k !== 8) sh.getRange(BARIS_DATA_AWAL + i, k + 1).setNumberFormat('#,##0');
@@ -577,6 +580,132 @@ function _formatTab(sh, pengali) {
   _tulisTumpukan(sh, RINGKASAN - 1, pengali);
   sh.hideColumns(20); // T pembantu
   sh.hideColumns(21); // U pembantu
+}
+
+/** Pastikan tab PENGELUARAN ada dan berformat. */
+function _pastikanTabKeluar(ss) {
+  var sh = ss.getSheetByName(NAMA_TAB_KELUAR);
+  if (!sh) {
+    sh = ss.insertSheet(NAMA_TAB_KELUAR);
+    _formatPengeluaran(sh, 10);
+  }
+  return sh;
+}
+
+/** Pasang format tab PENGELUARAN tanpa menghapus data. */
+function _formatPengeluaran(sh, pengali) {
+  pengali = _pengali(pengali);
+  var biru = '#1F3A5F';
+  var muda = '#DCE6F1';
+  var gaya = SpreadsheetApp.BorderStyle.SOLID;
+
+  sh.getRange(1, 1, 1, 4).merge()
+    .setValue('REKAP PENGELUARAN BERAS')
+    .setBackground(muda).setFontColor(biru).setFontSize(16)
+    .setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange(2, 1, 1, 4).merge()
+    .setValue('Data pengeluaran dari aplikasi Rebag')
+    .setBackground(muda).setFontColor(biru).setFontSize(10)
+    .setHorizontalAlignment('center');
+  sh.getRange(3, 1, 1, 4).merge()
+    .setValue('Baris 4 = judul kolom. Baris 5 s/d 100 = kotak data.')
+    .setFontColor('#666666').setFontSize(9);
+
+  sh.getRange(4, 1, 1, 4).setValues([[
+    'No', 'Tanggal', 'Beras Keluar', 'Keterangan'
+  ]]).setBackground(muda).setFontColor(biru).setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+
+  var luas = BARIS_DATA_AKHIR - BARIS_DATA_AWAL + 1;
+  var area = sh.getRange(BARIS_DATA_AWAL, 1, luas, 4);
+  area.setBorder(true, true, true, true, true, true, '#B7C9E2', gaya);
+  area.setBackground('#FFFFFF');
+  area.setFontColor('#000000');
+  area.setFontSize(10);
+  for (var i = 0; i < luas; i++) {
+    sh.getRange(BARIS_DATA_AWAL + i, 1).setNumberFormat('#,##0');
+    sh.getRange(BARIS_DATA_AWAL + i, 2).setNumberFormat('@');
+    sh.getRange(BARIS_DATA_AWAL + i, 3).setNumberFormat('#,##0');
+  }
+  sh.setColumnWidth(1, 55);
+  sh.setColumnWidth(2, 115);
+  sh.setColumnWidth(3, 130);
+  sh.setColumnWidth(4, 200);
+  sh.setFrozenRows(4);
+  _tulisRingkasanPengeluaran(sh, BARIS_DATA_AKHIR, pengali);
+}
+
+/** Ringkasan dan rekap pengeluaran di bawah area data. */
+function _tulisRingkasanPengeluaran(sh, akhirData, pengali) {
+  pengali = _pengali(pengali);
+  var biru = '#1F3A5F';
+  var putih = '#FFFFFF';
+  var kuning = '#FFF2CC';
+  var muda = '#DCE6F1';
+  var gaya = SpreadsheetApp.BorderStyle.SOLID;
+  var h = RINGKASAN;
+  while (akhirData >= BARIS_DATA_AWAL &&
+         String(sh.getRange(akhirData, 1, 1, 1).getValue() || '').trim() === '') {
+    akhirData--;
+  }
+  if (akhirData < BARIS_DATA_AWAL) akhirData = BARIS_DATA_AWAL;
+
+  sh.getRange(h, 1, 1, 2).merge().setValue('RINGKASAN PENGELUARAN')
+    .setBackground(putih).setFontColor(biru).setFontWeight('bold')
+    .setFontSize(11).setHorizontalAlignment('center');
+  sh.getRange(h + 1, 1, 1, 2).merge().setValue('KETERANGAN')
+    .setBackground(putih).setFontColor(biru).setFontWeight('bold')
+    .setHorizontalAlignment('center');
+  sh.getRange(h + 1, 3, 1, 1).setValue('NILAI')
+    .setBackground(putih).setFontColor(biru).setFontWeight('bold')
+    .setHorizontalAlignment('center');
+
+  var label = ['Jumlah Baris', 'Total Beras Keluar'];
+  var rumus = [
+    '=COUNTA(B' + BARIS_DATA_AWAL + ':B' + akhirData + ')',
+    '=SUM(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')'
+  ];
+  for (var i = 0; i < label.length; i++) {
+    var baris = h + 2 + i;
+    var latar = i % 2 ? kuning : putih;
+    sh.getRange(baris, 1, 1, 2).merge().setValue(label[i])
+      .setBackground(latar).setFontColor(biru).setFontWeight('bold')
+      .setHorizontalAlignment('left');
+    sh.getRange(baris, 3, 1, 1).setFormula(rumus[i])
+      .setBackground(latar).setFontColor(biru)
+      .setNumberFormat('#,##0').setHorizontalAlignment('right');
+    sh.setRowHeight(baris, 32);
+  }
+  sh.getRange(h, 1, 4, 3).setBorder(
+    true, true, true, true, true, true, '#D6B656', gaya);
+
+  // Rekap per tanggal mulai E1 (F = beras keluar, G = jumlah baris).
+  sh.getRange(1, 5, 20, 4).clear();
+  sh.getRange(1, 5, 1, 4).merge().setValue('REKAP PENGELUARAN PER TANGGAL')
+    .setBackground(muda).setFontColor(biru).setFontWeight('bold');
+  sh.getRange(2, 5, 1, 4).setValues([[
+    'Tanggal', 'Beras Keluar', 'Jumlah Baris', 'Keterangan'
+  ]]).setBackground(muda).setFontColor(biru).setFontWeight('bold');
+  var kolomB = sh.getRange(BARIS_DATA_AWAL, 2,
+    Math.max(1, akhirData - BARIS_DATA_AWAL + 1), 1).getValues();
+  var unik = [];
+  for (var t = 0; t < kolomB.length; t++) {
+    var val = _tanggal(kolomB[t][0]);
+    if (val && unik.indexOf(val) < 0) unik.push(val);
+  }
+  if (unik.length > 18) unik = unik.slice(0, 18);
+  unik.forEach(function (nama, i) {
+    var r = 3 + i;
+    sh.getRange(r, 5, 1, 4).setValues([[
+      nama,
+      '=SUMIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$E' + r +
+        ',$C$' + BARIS_DATA_AWAL + ':$C$' + akhirData + ')',
+      '=COUNTIF($B$' + BARIS_DATA_AWAL + ':$B$' + akhirData + ',$E' + r + ')',
+      ''
+    ]]).setBackground(i % 2 ? kuning : '#FFFFFF').setFontColor(biru)
+      .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
+  });
 }
 
 /** Tulis tabel ringkasan di bawah area data. */
@@ -869,7 +998,8 @@ function _refreshRingkasan(sh, pengali) {
   // Baris sisipan mewarisi format biru dari baris atas -> paksa putih & tanpa border
   sh.getRange(BARIS_DATA_AWAL, 1, ring - BARIS_DATA_AWAL, JUMLAH_KOLOM)
     .setBackground('#ffffff')
-    .setFontColor('#000000');
+    .setFontColor('#000000')
+    .setFontSize(10);
   sh.getRange(BARIS_DATA_AWAL, 2, ring - BARIS_DATA_AWAL, 1)
     .setNumberFormat('@');
   if (ring > BARIS_DATA_AKHIR + 1) {
