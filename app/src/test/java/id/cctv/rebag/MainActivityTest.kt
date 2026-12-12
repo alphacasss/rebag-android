@@ -1,5 +1,6 @@
 package id.cctv.rebag
 
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -97,6 +98,30 @@ class MainActivityTest {
         assertEquals("Dibeli pak RT", MainActivity.bersihkanKeterangan("  Dibeli pak RT  "))
         assertEquals("", MainActivity.bersihkanKeterangan(null))
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
+    }
+
+    @Test fun tabUntukBarisSphp() {
+        val keluar = JSONArray().put(1).put("09-12-2026").put(7).put(35).put(0).put(0).put("KELUAR").put(3).put("pak RT")
+        val masuk = JSONArray().put(2).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
+        assertEquals("PENGELUARAN", MainActivity.tabUntukBaris(keluar, "sphp", "REBAG SPHP"))
+        assertEquals("REBAG SPHP", MainActivity.tabUntukBaris(masuk, "sphp", "REBAG SPHP"))
+    }
+
+    @Test fun tabUntukBarisBanpangTetapSatuTab() {
+        val keluar = JSONArray().put(1).put("09-12-2026").put(0).put(0).put(0).put(0).put("KELUAR").put(3).put("")
+        assertEquals("REBAG HARIAN", MainActivity.tabUntukBaris(keluar, "banpang", "REBAG HARIAN"))
+    }
+
+    @Test fun pisahDanGabungBaris() {
+        val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
+        val keluar = JSONArray().put(2).put("09-12-2026").put(7).put(35).put(0).put(0).put("KELUAR").put(3).put("x")
+        val semua = JSONArray().put(masuk).put(keluar)
+        val (a, b) = MainActivity.pisahBarisPerTab(semua, "sphp", "REBAG SPHP")
+        assertEquals(1, a.length())
+        assertEquals(1, b.length())
+        val gabung = MainActivity.gabungBaris(a, b)
+        assertEquals(1, gabung.getJSONArray(0).getInt(0))
+        assertEquals(2, gabung.getJSONArray(1).getInt(0))
     }
 
     @Test fun urlLamaDigantiUrlWebAppBaru() {

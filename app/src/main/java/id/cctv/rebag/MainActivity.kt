@@ -89,9 +89,37 @@ class MainActivity : Activity() {
             return hasil
         }
 
+        private const val TAB_KELUAR = "PENGELUARAN"
+
         fun normalisasiBaris(b: JSONArray): JSONArray {
             val hasil = JSONArray(b.toString())
             while (hasil.length() < 9) hasil.put(if (hasil.length() == 8) "" else "0")
+            return hasil
+        }
+
+        fun tabUntukBaris(baris: JSONArray, mode: String, tabPemasukan: String): String =
+            if (RebagMode.key(mode) == RebagMode.SPHP && angka(baris.optString(7)) > 0)
+                TAB_KELUAR else tabPemasukan
+
+        fun pisahBarisPerTab(
+            rows: JSONArray, mode: String, tabPemasukan: String
+        ): Pair<JSONArray, JSONArray> {
+            val masuk = JSONArray()
+            val keluar = JSONArray()
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                (if (tabUntukBaris(b, mode, tabPemasukan) == TAB_KELUAR) keluar else masuk).put(b)
+            }
+            return masuk to keluar
+        }
+
+        fun gabungBaris(utama: JSONArray, tambahan: JSONArray): JSONArray {
+            val semua = ArrayList<JSONArray>()
+            for (i in 0 until utama.length()) utama.optJSONArray(i)?.let { semua.add(it) }
+            for (i in 0 until tambahan.length()) tambahan.optJSONArray(i)?.let { semua.add(it) }
+            semua.sortBy { angka(it.optString(0)) }
+            val hasil = JSONArray()
+            semua.forEach { hasil.put(it) }
             return hasil
         }
 
