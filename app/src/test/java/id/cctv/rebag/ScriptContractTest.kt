@@ -20,6 +20,23 @@ class ScriptContractTest {
     }
 
     @Test
+    fun keduaSkripMendukungAksiPengeluaran() {
+        val token = listOf(
+            "aksi === 'bacaPengeluaran'",
+            "aksi === 'setSaldo'",
+            "body.sheet === NAMA_TAB_KELUAR",
+            "\"KELUAR\""
+        )
+        skrip.forEach { file ->
+            assertTrue("File skrip tidak ada: $file", file.exists())
+            val isi = file.readText()
+            token.forEach { t ->
+                assertTrue("$file tidak mengandung '$t'", isi.contains(t))
+            }
+        }
+    }
+
+    @Test
     fun keduaSkripMemilikiKontrakTabPengeluaran() {
         val token = listOf(
             "NAMA_TAB_KELUAR",

@@ -178,8 +178,114 @@ function doPost(e) {
       return _out({ ok: true, rows: keluar, count: keluar.length, action: 'baca' });
     }
 
+    // Baca pengeluaran dalam bentuk 9 kolom supaya aplikasi bisa menggabungkannya.
+    if (aksi === 'bacaPengeluaran') {
+      var shBacaKeluar = _pastikanTabKeluar(ss);
+      var ringBacaKeluar = _cariRingkasan(shBacaKeluar);
+      var akhirBacaKeluar = ringBacaKeluar ? ringBacaKeluar - 1
+        : Math.max(shBacaKeluar.getLastRow(), BARIS_DATA_AKHIR);
+      var isiBacaKeluar = shBacaKeluar.getRange(BARIS_DATA_AWAL, 1,
+        Math.max(1, akhirBacaKeluar - BARIS_DATA_AWAL + 1), 4).getValues();
+      var hasilBacaKeluar = [];
+      isiBacaKeluar.forEach(function (r) {
+        var kosong = r.every(function (x) {
+          return String(x === null || x === undefined ? '' : x).trim() === '';
+        });
+        if (!kosong) {
+          hasilBacaKeluar.push([
+            String(Math.round(_angka(r[0]))),
+            _tanggal(r[1]),
+            0, 0, 0, 0,
+            "KELUAR",
+            _rapih(_angka(r[2])),
+            _teks(r[3])
+          ]);
+        }
+      });
+      return _out({ ok: true, rows: hasilBacaKeluar,
+        count: hasilBacaKeluar.length, action: 'bacaPengeluaran' });
+    }
+
+    // Perbarui saldo netto di tab pemasukan setelah pengeluaran berubah.
+    if (aksi === 'setSaldo') {
+      var shSaldo = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      if (!shSaldo) return _out({ ok: false, error: 'Tab tidak ditemukan.' });
+      var ringSaldo = _cariRingkasan(shSaldo);
+      var akhirSaldo = ringSaldo ? ringSaldo - 1
+        : Math.max(shSaldo.getLastRow(), BARIS_DATA_AWAL);
+      var targetSaldo = -1;
+      for (var sSaldo = akhirSaldo; sSaldo >= BARIS_DATA_AWAL; sSaldo--) {
+        if (String(shSaldo.getRange(sSaldo, 1, 1, 1).getValue() || '').trim() !== '') {
+          targetSaldo = sSaldo;
+          break;
+        }
+      }
+      if (targetSaldo < 0) {
+        return _out({ ok: false, error: 'Belum ada baris data di tab pemasukan.' });
+      }
+      var nilaiSaldo = _angka(body.saldo);
+      shSaldo.getRange(targetSaldo, 3, 1, 2).setValues([[
+        nilaiSaldo, nilaiSaldo * pengali
+      ]]).setNumberFormat('#,##0');
+      shSaldo.getRange(targetSaldo, 3, 1, 2).setFontSize(10);
+      _refreshRingkasanRingan(shSaldo, pengali);
+      return _out({ ok: true, action: 'setSaldo', baris: targetSaldo });
+    }
+
     var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
     var ringData = _cariRingkasan(sh);
+
+    // Pengeluaran ditulis ke tab sendiri dan tidak mengubah saldo pemasukan.
+    if (aksi === 'tambah' && body.sheet === NAMA_TAB_KELUAR) {
+      var shTambahK = _pastikanTabKeluar(ss);
+      var kunciK = LockService.getScriptLock();
+      try {
+        kunciK.waitLock(30000);
+      } catch (err) {
+        return _out({ ok: false, error: 'Sheet sedang dipakai. Coba lagi.' });
+      }
+      var ringK = _cariRingkasan(shTambahK);
+      var akhirK = ringK ? ringK - 1 : Math.max(shTambahK.getLastRow(), BARIS_DATA_AKHIR);
+      var isiK = shTambahK.getRange(BARIS_DATA_AWAL, 1,
+        Math.max(1, akhirK - BARIS_DATA_AWAL + 1), 4).getValues();
+      var unikK = [];
+      body.rows.forEach(function (rr) {
+        var x = _barisNormal(rr);
+        var calon = [_angka(x[0]), _tanggal(x[1]), _angka(x[7]), _teks(x[8])];
+        var sudah = isiK.some(function (y) {
+          return _angka(y[0]) === calon[0] && _tanggal(y[1]) === calon[1] &&
+            _angka(y[2]) === calon[2] && _teks(y[3]) === calon[3];
+        });
+        if (!sudah) {
+          unikK.push(calon);
+          isiK.push(calon);
+        }
+      });
+      var dilewatiK = body.rows.length - unikK.length;
+      if (unikK.length) {
+        var targetK = BARIS_DATA_AWAL;
+        for (var tK = BARIS_DATA_AWAL; tK <= akhirK; tK++) {
+          var kosongK = shTambahK.getRange(tK, 1, 1, 4).getValues()[0]
+            .every(function (v) {
+              return String(v === null || v === undefined ? '' : v).trim() === '';
+            });
+          if (kosongK) break;
+          targetK = tK + 1;
+        }
+        if (ringK && targetK + unikK.length - 1 >= ringK) {
+          shTambahK.getRange(ringK, 1, 12, 4).clear();
+        }
+        var selK = shTambahK.getRange(targetK, 1, unikK.length, 4);
+        selK.setBackground('#ffffff').setFontColor('#000000').setFontSize(10)
+          .setBorder(true, true, true, true, true, true, '#B7C9E2',
+            SpreadsheetApp.BorderStyle.SOLID);
+        selK.setValues(unikK);
+      }
+      _refreshRingkasanPengeluaran(shTambahK, pengali);
+      kunciK.releaseLock();
+      return _out({ ok: true, count: unikK.length, action: 'tambah',
+        sheet: NAMA_TAB_KELUAR, dilewati: dilewatiK });
+    }
 
     if (aksi === 'hapus') {
       var dicari = body.rows.map(_barisNormal);
@@ -637,14 +743,14 @@ function _formatPengeluaran(sh, pengali) {
 }
 
 /** Ringkasan dan rekap pengeluaran di bawah area data. */
-function _tulisRingkasanPengeluaran(sh, akhirData, pengali) {
+function _tulisRingkasanPengeluaran(sh, akhirData, pengali, ring) {
   pengali = _pengali(pengali);
   var biru = '#1F3A5F';
   var putih = '#FFFFFF';
   var kuning = '#FFF2CC';
   var muda = '#DCE6F1';
   var gaya = SpreadsheetApp.BorderStyle.SOLID;
-  var h = RINGKASAN;
+  var h = ring || RINGKASAN;
   while (akhirData >= BARIS_DATA_AWAL &&
          String(sh.getRange(akhirData, 1, 1, 1).getValue() || '').trim() === '') {
     akhirData--;
@@ -706,6 +812,15 @@ function _tulisRingkasanPengeluaran(sh, akhirData, pengali) {
     ]]).setBackground(i % 2 ? kuning : '#FFFFFF').setFontColor(biru)
       .setBorder(true, true, true, true, true, true, '#8FAADC', gaya);
   });
+}
+
+/** Segarkan ringkasan tab pengeluaran tanpa menyentuh tab pemasukan. */
+function _refreshRingkasanPengeluaran(sh, pengali) {
+  pengali = _pengali(pengali);
+  var ring = _cariRingkasan(sh);
+  if (!ring) ring = Math.max(RINGKASAN, sh.getLastRow() + 1);
+  sh.getRange(ring, 1, 12, 4).clear();
+  _tulisRingkasanPengeluaran(sh, ring - 1, pengali, ring);
 }
 
 /** Tulis tabel ringkasan di bawah area data. */
