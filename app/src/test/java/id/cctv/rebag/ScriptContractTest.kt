@@ -49,7 +49,8 @@ class ScriptContractTest {
             "'Kuantum Keluar'",
             "_angka(x[7]) * pengali",
             "function _rapikanKolomKeluar",
-            "_rapikanKolomKeluar(shRapiK, pengali)"
+            "_rapikanKolomKeluar(shRapiK, pengali)",
+            "new Date(Date.UTC(1899, 11, 30)"
         )
         skrip.forEach { file ->
             val isi = file.readText()

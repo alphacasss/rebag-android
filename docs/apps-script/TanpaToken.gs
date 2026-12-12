@@ -1011,10 +1011,23 @@ function _rapikanKolomKeluar(sh, pengali) {
     if (kosong) continue;
     var beras = _angka(isi[2]);
     var ket = _teks(isi[4]) || _teks(isi[3]);
-    sh.getRange(r, 1, 1, JUMLAH_KOLOM_KELUAR).setValues([[
-      _angka(isi[0]), _tanggal(isi[1]), beras, beras * pengali, ket
-    ]]).setFontSize(10).setNumberFormat('#,##0');
+    var tgAsli = _teks(isi[1]);
+    var tg = tgAsli;
+    if (/^\d{4,6}(\.\d{3})?$/.test(tgAsli)) {
+      // Tanggal pernah tersimpan sebagai nomor seri Sheets.
+      var nTg = Number(tgAsli.replace(/\./g, ''));
+      var dTg = new Date(Date.UTC(1899, 11, 30) + nTg * 86400000);
+      tg = _dua(dTg.getUTCDate()) + '-' + _dua(dTg.getUTCMonth() + 1) +
+        '-' + dTg.getUTCFullYear();
+    } else {
+      tg = _tanggal(isi[1]);
+    }
     sh.getRange(r, 2).setNumberFormat('@');
+    sh.getRange(r, 1, 1, JUMLAH_KOLOM_KELUAR).setValues([[
+      _angka(isi[0]), tg, beras, beras * pengali, ket
+    ]]).setFontSize(10);
+    sh.getRange(r, 1).setNumberFormat('#,##0');
+    sh.getRange(r, 3, 1, 2).setNumberFormat('#,##0');
   }
 }
 
