@@ -147,6 +147,59 @@ class MainActivity : Activity() {
             return hasil
         }
 
+        fun sama(a: JSONArray, b: JSONArray): Boolean {
+            val x = normalisasiBaris(a)
+            val y = normalisasiBaris(b)
+            for (i in 0 until 9) {
+                val cocok = if (i == 1 || i == 6 || i == 8)
+                    x.optString(i).trim() == y.optString(i).trim()
+                else
+                    angka(x.optString(i)) == angka(y.optString(i))
+                if (!cocok) return false
+            }
+            return true
+        }
+
+        fun jumlahSama(list: JSONArray, b: JSONArray): Int =
+            (0 until list.length()).count { i ->
+                val a = list.optJSONArray(i)
+                a != null && sama(a, b)
+            }
+
+        fun jumlahSamaSebelum(list: JSONArray, batas: Int, b: JSONArray): Int =
+            (0 until batas).count { i ->
+                val a = list.optJSONArray(i)
+                a != null && sama(a, b)
+            }
+
+        /** Tambahkan baris hasil baca ke target; kembalikan jumlah baris baru. */
+        fun terapkanBarisBacaan(data: JSONArray, target: JSONArray): Int {
+            var baru = 0
+            for (i in 0 until data.length()) {
+                val mentah = data.optJSONArray(i) ?: continue
+                if (mentah.length() < 7 || angka(mentah.optString(0)) == 0.0 ||
+                    mentah.optString(6).trim().isEmpty()
+                ) continue
+                val b = normalisasiBaris(mentah)
+                if (jumlahSama(target, b) <= jumlahSamaSebelum(data, i, b)) {
+                    val bNormal = JSONArray().apply {
+                        put(b.optString(0))
+                        put(normalisasiTanggal(b.optString(1)))
+                        put(b.optString(2))
+                        put(b.optString(3))
+                        put(b.optString(4))
+                        put(b.optString(5))
+                        put(b.optString(6))
+                        put(b.optString(7))
+                        put(b.optString(8))
+                    }
+                    target.put(bNormal)
+                    baru++
+                }
+            }
+            return baru
+        }
+
         fun rehitungSaldo(rows: JSONArray, mode: String) {
             var saldo = 0.0
             for (i in 0 until rows.length()) {
@@ -790,7 +843,9 @@ class MainActivity : Activity() {
                 if (mode == reqMode) statusText.text = pesanGagal(resp.optString("error"))
                 return@post
             }
-            val baru = terapkanBacaan(resp.optJSONArray("rows") ?: JSONArray(), reqMode)
+            val baru = terapkanBacaan(
+                resp.optJSONArray("rows") ?: JSONArray(), reqMode, true
+            )
             if (RebagMode.key(mode) != RebagMode.SPHP || reqMode != mode) {
                 if (reqMode == mode) statusText.text = "Ditarik $baru baris baru dari sheet."
                 return@post
@@ -802,7 +857,7 @@ class MainActivity : Activity() {
                     return@post
                 }
                 val baruK = terapkanBacaan(
-                    respK.optJSONArray("rows") ?: JSONArray(), reqModeK
+                    respK.optJSONArray("rows") ?: JSONArray(), reqModeK, false
                 )
                 // Baris pengeluaran dari sheet tidak membawa saldo; hitung ulang
                 // setelah kedua tab digabung supaya SISA tidak menjadi 0.
@@ -815,35 +870,18 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun terapkanBacaan(data: JSONArray, reqMode: String): Int {
-        // Response dari mode asal tidak boleh masuk ke mode yang sedang tampil.
-        val target = if (reqMode == mode) rows
-        else JSONArray(prefs.getString(RebagMode.rowsKey(reqMode), null)
-            ?: RebagMode.rowsAwal(reqMode, prefs.getString("rows", null)))
+    private fun terapkanBacaan(
+        data: JSONArray, reqMode: String, ganti: Boolean
+    ): Int {
+        // Mode lain tidak boleh ditimpa. Mode aktif dibangun ulang dari sheet
+        // supaya baris lama yang sudah tidak ada tidak ikut terbawa.
+        val target = if (reqMode != mode)
+            JSONArray(prefs.getString(RebagMode.rowsKey(reqMode), null)
+                ?: RebagMode.rowsAwal(reqMode, prefs.getString("rows", null)))
+        else if (ganti) JSONArray()
+        else rows
 
-        var baru = 0
-        for (i in 0 until data.length()) {
-            val mentah = data.optJSONArray(i) ?: continue
-            if (mentah.length() < 7 || angka(mentah.optString(0)) == 0.0 ||
-                mentah.optString(6).trim().isEmpty()
-            ) continue
-            val b = normalisasiBaris(mentah)
-            if (jumlahSama(target, b) <= jumlahSamaSebelum(data, i, b)) {
-                val bNormal = JSONArray().apply {
-                    put(b.optString(0))
-                    put(normalisasiTanggal(b.optString(1)))
-                    put(b.optString(2))
-                    put(b.optString(3))
-                    put(b.optString(4))
-                    put(b.optString(5))
-                    put(b.optString(6))
-                    put(b.optString(7))
-                    put(b.optString(8))
-                }
-                target.put(bNormal)
-                baru++
-            }
-        }
+        val baru = terapkanBarisBacaan(data, target)
         // Baris sheet yang baru ditarik menggantikan versi lokal yang basi,
         // supaya penjumlahan koli tidak dobol.
         val terakhir = LinkedHashMap<String, JSONArray>()
@@ -865,37 +903,6 @@ class MainActivity : Activity() {
             hitung()
         }
         return baru
-    }
-
-    private fun jumlahSama(list: JSONArray, b: JSONArray): Int {
-        var n = 0
-        for (i in 0 until list.length()) {
-            val a = list.optJSONArray(i) ?: continue
-            if (sama(a, b)) n++
-        }
-        return n
-    }
-
-    private fun jumlahSamaSebelum(list: JSONArray, batas: Int, b: JSONArray): Int {
-        var n = 0
-        for (i in 0 until batas) {
-            val a = list.optJSONArray(i) ?: continue
-            if (sama(a, b)) n++
-        }
-        return n
-    }
-
-    private fun sama(a: JSONArray, b: JSONArray): Boolean {
-        val x = normalisasiBaris(a)
-        val y = normalisasiBaris(b)
-        for (i in 0 until 9) {
-            val sama = if (i == 1 || i == 6 || i == 8)
-                x.optString(i).trim() == y.optString(i).trim()
-            else
-                angka(x.optString(i)) == angka(y.optString(i))
-            if (!sama) return false
-        }
-        return true
     }
 
     private fun refresh() {

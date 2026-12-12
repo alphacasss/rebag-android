@@ -101,6 +101,19 @@ class MainActivityTest {
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
     }
 
+    @Test fun tarikDataTidakMenyimpanBarisBasi() {
+        val lama = JSONArray()
+        for (n in listOf(1, 2, 3, 7)) lama.put(JSONArray().put(n).put("09-12-2026")
+            .put(1000).put(5000).put(1000).put(5000).put("C03.1.1").put(0).put(""))
+        val dataSheet = JSONArray()
+        for (n in 1..4) dataSheet.put(JSONArray().put(n).put("09-12-2026")
+            .put(1000).put(5000).put(1000).put(5000).put("C03.1.1").put(0).put(""))
+        val target = JSONArray()
+        val baru = MainActivity.terapkanBarisBacaan(dataSheet, target)
+        assertEquals(4, baru)
+        assertEquals(4, target.length())
+    }
+
     @Test fun noBerikutnyaDihitungPerTab() {
         val masuk1 = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
         val masuk2 = JSONArray().put(2).put("10-12-2026").put(5).put(25).put(5).put(25).put("B01.1.1").put(0).put("")
