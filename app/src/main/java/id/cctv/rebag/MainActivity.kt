@@ -173,8 +173,10 @@ class MainActivity : Activity() {
             return Triple(masuk, keluar, masuk - keluar)
         }
 
+        // TOTAL/SISA ditampilkan terpisah: akumulasi koli masuk tidak
+        // dikurangi beras keluar di sini (pengeluaran masuk tab sendiri).
         fun pratinjauTotal(sebelumnya: Double, koli: Double, keluar: Double): Double =
-            sebelumnya + nettoKoli(RebagMode.SPHP, koli, keluar)
+            sebelumnya + koli
 
         fun labelSimpan(mode: String): String =
             if (RebagMode.key(mode) == RebagMode.SPHP) "Simpan Rebag" else "Simpan & Kirim"

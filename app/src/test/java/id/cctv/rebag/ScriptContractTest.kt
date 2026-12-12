@@ -79,7 +79,8 @@ class ScriptContractTest {
             "xM[2] = saldoM",
             "xM[3] = saldoM * pengali",
             "SISA (Masuk - Keluar)",
-            "IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!"
+            "SUM(PENGELUARAN!C5:C100)",
+            "IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!C5:C100)"
         )
         skrip.forEach { file ->
             val isi = file.readText()

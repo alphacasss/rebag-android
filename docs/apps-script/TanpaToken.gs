@@ -1107,8 +1107,8 @@ function _tulisRingkasan(sh, ring, pengali) {
       'COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0)',
     '=C' + (h + 3) + '*' + pengali,
     '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')',
-    '=IFERROR(SUM(PENGELUARAN!C5:C1000),0)',
-    '=IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!C5:C1000),C' + (h + 3) + ')',
+    '=IFERROR(SUM(PENGELUARAN!C5:C100),0)',
+    '=IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!C5:C100),C' + (h + 3) + ')',
     '=C' + (h + 7) + '*' + pengali
   ];
   for (var i = 0; i < label.length; i++) {
