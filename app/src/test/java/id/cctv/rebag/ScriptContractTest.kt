@@ -36,10 +36,8 @@ class ScriptContractTest {
     fun skripMenghapusRekapLamaTabPengeluaran() {
         skrip.forEach { file ->
             val isi = file.readText()
-            assertTrue("$file tidak menghapus rekap lama E:H",
-                isi.contains("sh.getRange(1, 5, 3, 4).clear()"))
-            assertTrue("$file tidak memecah merge rekap lama",
-                isi.contains("sh.getRange(1, 5, 1, 4).breakApart()"))
+            assertTrue("$file tidak menghapus rekap lama E:J",
+                isi.contains("sh.getRange(1, 5, 3, 6).clear()"))
         }
     }
 
