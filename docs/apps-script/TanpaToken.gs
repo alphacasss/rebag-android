@@ -6,6 +6,7 @@
  */
 var SPREADSHEET_ID = '17GjcoLD8i5gmUa0G2fnJaD17naeiT24RPM5obgB0mQI';
 var NAMA_TAB = 'REBAG HARIAN';
+var NAMA_TAB_SPHP = 'REBAG SPHP';
 var NAMA_TAB_KELUAR = 'PENGELUARAN';
 var JUMLAH_KOLOM_KELUAR = 5;
 
@@ -236,7 +237,8 @@ function doPost(e) {
 
     // Pindahkan baris KELUAR lama dari tab pemasukan ke tab PENGELUARAN.
     if (aksi === 'migrasiPemisahan') {
-      var shMigrasi = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      // Migrasi selalu menargetkan tab pemasukan SPHP, tidak tab lain.
+      var shMigrasi = ss.getSheetByName(NAMA_TAB_SPHP);
       if (!shMigrasi) return _out({ ok: false, error: 'Tab pemasukan tidak ditemukan.' });
       var kunciM = LockService.getScriptLock();
       try {

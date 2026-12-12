@@ -33,6 +33,16 @@ class ScriptContractTest {
     }
 
     @Test
+    fun skripMigrasiHanyaUntukTabRebagSphp() {
+        skrip.forEach { file ->
+            val isi = file.readText()
+            assertTrue("$file tidak punya NAMA_TAB_SPHP", isi.contains("NAMA_TAB_SPHP"))
+            assertTrue("$file tidak mengunci migrasi ke tab REBAG SPHP",
+                isi.contains("var shMigrasi = ss.getSheetByName(NAMA_TAB_SPHP)"))
+        }
+    }
+
+    @Test
     fun skripPunyaKuantumKeluar() {
         val token = listOf(
             "JUMLAH_KOLOM_KELUAR",
