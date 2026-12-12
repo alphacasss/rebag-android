@@ -33,6 +33,23 @@ class ScriptContractTest {
     }
 
     @Test
+    fun skripPunyaKuantumKeluar() {
+        val token = listOf(
+            "JUMLAH_KOLOM_KELUAR",
+            "'Kuantum Keluar'",
+            "_angka(x[7]) * pengali",
+            "function _rapikanKolomKeluar",
+            "_rapikanKolomKeluar(shRapiK, pengali)"
+        )
+        skrip.forEach { file ->
+            val isi = file.readText()
+            token.forEach { t ->
+                assertTrue("$file tidak mengandung '$t'", isi.contains(t))
+            }
+        }
+    }
+
+    @Test
     fun skripMigrasiMerapikanNomorPerTab() {
         skrip.forEach { file ->
             val isi = file.readText()
