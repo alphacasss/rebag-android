@@ -33,6 +33,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun skripMenghapusRekapLamaTabPengeluaran() {
+        skrip.forEach { file ->
+            val isi = file.readText()
+            assertTrue("$file tidak menghapus rekap lama E:H",
+                isi.contains("sh.getRange(1, 5, 3, 4).clear()"))
+            assertTrue("$file tidak memecah merge rekap lama",
+                isi.contains("sh.getRange(1, 5, 1, 4).breakApart()"))
+        }
+    }
+
+    @Test
     fun skripMigrasiHanyaUntukTabRebagSphp() {
         skrip.forEach { file ->
             val isi = file.readText()

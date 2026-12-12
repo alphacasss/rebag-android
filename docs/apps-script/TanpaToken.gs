@@ -954,6 +954,10 @@ function _tulisRingkasanPengeluaran(sh, akhirData, pengali, ring) {
   sh.getRange(h, 1, 5, 3).setBorder(
     true, true, true, true, true, true, '#D6B656', gaya);
 
+  // Bersihkan sisa rekap lama versi 4 kolom di E:H sebelum menulis yang baru.
+  sh.getRange(1, 5, 1, 4).breakApart();
+  sh.getRange(1, 5, 3, 4).clear();
+
   // Rekap per tanggal mulai G1 (F sengaja dikosongkan sebagai spasi).
   sh.getRange(1, 6, 20, 5).clear();
   sh.setColumnWidth(6, 30);
