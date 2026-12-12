@@ -294,8 +294,9 @@ function doPost(e) {
       return _out({ ok: true, action: 'migrasiPemisahan', dipindah: pindahM.length });
     }
 
-    var sh = _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
-    var ringData = _cariRingkasan(sh);
+    // Tab pengeluaran punya format 4 kolom; jangan dibuat lewat _pastikanTab.
+    var sh = body.sheet === NAMA_TAB_KELUAR ? null : _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
+    var ringData = sh ? _cariRingkasan(sh) : 0;
 
     // Pengeluaran ditulis ke tab sendiri dan tidak mengubah saldo pemasukan.
     if (aksi === 'tambah' && body.sheet === NAMA_TAB_KELUAR) {
@@ -608,6 +609,10 @@ function doPost(e) {
       }
       _refreshRingkasanRingan(sh, pengali);
       return _out({ ok: true, count: jumlah, action: 'clear' });
+    }
+
+    if (!sh) {
+      return _out({ ok: false, error: 'Aksi tidak didukung untuk tab PENGELUARAN.' });
     }
 
     var kunci = LockService.getScriptLock();

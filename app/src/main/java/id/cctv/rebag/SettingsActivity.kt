@@ -453,6 +453,7 @@ class SettingsActivity : Activity() {
                             put("action", "migrasiPemisahan")
                             put("sheet", tabAktif())
                             put("spreadsheetId", sidAktif())
+                            put("pengali", RebagMode.pengali(mode))
                             put("rows", org.json.JSONArray())
                         }
                         val conn = URL(url).openConnection() as HttpURLConnection

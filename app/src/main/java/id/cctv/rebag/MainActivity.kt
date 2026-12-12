@@ -131,6 +131,26 @@ class MainActivity : Activity() {
             return hasil
         }
 
+        fun rehitungSaldo(rows: JSONArray, mode: String) {
+            var saldo = 0.0
+            for (i in 0 until rows.length()) {
+                val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
+                var masuk = angka(b.optString(4))
+                var keluar = angka(b.optString(7))
+                if (RebagMode.key(mode) == RebagMode.SPHP && masuk < 0) {
+                    keluar = -masuk
+                    masuk = 0.0
+                }
+                saldo += masuk - keluar
+                b.put(2, rapih(saldo))
+                b.put(3, rapih(saldo * RebagMode.pengali(mode)))
+                b.put(4, rapih(masuk))
+                b.put(5, rapih(masuk * RebagMode.pengali(mode)))
+                b.put(7, rapih(keluar))
+                rows.put(i, b)
+            }
+        }
+
         fun statSphp(data: List<Double>): Triple<Double, Double, Double> {
             val masuk = data.filter { it > 0 }.sum()
             val keluar = data.filter { it < 0 }.sumOf { -it }
@@ -757,6 +777,7 @@ class MainActivity : Activity() {
                 return@post
             }
             post("bacaPengeluaran", JSONArray(), ekstraTab(TAB_KELUAR)) { respK, reqModeK ->
+                if (reqModeK != mode) return@post
                 if (!respK.optBoolean("ok")) {
                     statusText.text = "Ditarik $baru baris baru dari sheet. (pengeluaran gagal)"
                     return@post
@@ -764,6 +785,12 @@ class MainActivity : Activity() {
                 val baruK = terapkanBacaan(
                     respK.optJSONArray("rows") ?: JSONArray(), reqModeK
                 )
+                // Baris pengeluaran dari sheet tidak membawa saldo; hitung ulang
+                // setelah kedua tab digabung supaya SISA tidak menjadi 0.
+                rehitungSaldo(rows, mode)
+                prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
+                refresh()
+                hitung()
                 statusText.text = "Ditarik ${baru + baruK} baris baru dari sheet."
             }
         }
@@ -961,23 +988,7 @@ class MainActivity : Activity() {
     }
 
     private fun rehitungTotal() {
-        var saldo = 0.0
-        for (i in 0 until rows.length()) {
-            val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
-            var masuk = angka(b.optString(4))
-            var keluar = angka(b.optString(7))
-            if (mode == RebagMode.SPHP && masuk < 0) {
-                keluar = -masuk
-                masuk = 0.0
-            }
-            saldo += masuk - keluar
-            b.put(2, rapih(saldo))
-            b.put(3, rapih(saldo * RebagMode.pengali(mode)))
-            b.put(4, rapih(masuk))
-            b.put(5, rapih(masuk * RebagMode.pengali(mode)))
-            b.put(7, rapih(keluar))
-            rows.put(i, b)
-        }
+        rehitungSaldo(rows, mode)
     }
 
     private fun editBaris(index: Int) {
@@ -1125,6 +1136,7 @@ class MainActivity : Activity() {
                 if (b != null) {
                     val tabHapus = tabUntukBaris(b, mode, tabPemasukanAktif())
                     rows.remove(index)
+                    rehitungTotal()
                     prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                     refresh()
                     hitung()

@@ -13,10 +13,46 @@ class ScriptContractTest {
     }
 
     private val skrip: List<File> by lazy {
-        listOf(
-            File(root, "docs/apps-script/TanpaToken.gs"),
-            File("C:/Users/zoldy/Documents/rebag-simple/google/TanpaToken.gs")
+        val lain = File(System.getProperty(
+            "rebag.script.copy",
+            "C:/Users/zoldy/Documents/rebag-simple/google/TanpaToken.gs"
+        ) ?: "C:/Users/zoldy/Documents/rebag-simple/google/TanpaToken.gs")
+        listOf(File(root, "docs/apps-script/TanpaToken.gs")) +
+            if (lain.exists()) listOf(lain) else emptyList()
+    }
+
+    @Test
+    fun skripTidakMembuatTabKeluarDenganFormatSalah() {
+        skrip.forEach { file ->
+            val isi = file.readText()
+            assertTrue("$file masih memanggil _pastikanTab untuk tab pengeluaran",
+                isi.contains("body.sheet === NAMA_TAB_KELUAR ? null : _pastikanTab"))
+            assertTrue("$file tidak punya ringData yang aman untuk tab pengeluaran",
+                isi.contains("var ringData = sh ? _cariRingkasan(sh) : 0"))
+        }
+    }
+
+    @Test
+    fun skripMigrasiMenjagaSaldoDanPengali() {
+        val token = listOf(
+            "saldoM += _angka(xM[4]) - _angka(xM[7])",
+            "xM[2] = saldoM",
+            "xM[3] = saldoM * pengali"
         )
+        skrip.forEach { file ->
+            val isi = file.readText()
+            token.forEach { t ->
+                assertTrue("$file tidak mengandung '$t'", isi.contains(t))
+            }
+        }
+    }
+
+    @Test
+    fun ukuranFontSepuluhDiterapkanDiTigaLokasi() {
+        skrip.forEach { file ->
+            val jumlah = Regex("setFontSize\\(10\\)").findAll(file.readText()).count()
+            assertTrue("$file hanya punya $jumlah setFontSize(10)", jumlah >= 3)
+        }
     }
 
     @Test

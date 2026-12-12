@@ -100,6 +100,25 @@ class MainActivityTest {
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
     }
 
+    @Test fun rehitungSaldoSetelahGabungBaris() {
+        val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
+        val keluar = JSONArray().put(2).put("09-12-2026").put(0).put(0).put(0).put(0).put("KELUAR").put(3).put("x")
+        val gabung = MainActivity.gabungBaris(
+            JSONArray().put(keluar), JSONArray().put(masuk)
+        )
+        MainActivity.rehitungSaldo(gabung, "sphp")
+        assertEquals("10", gabung.getJSONArray(0).optString(2))
+        assertEquals("7", gabung.getJSONArray(1).optString(2))
+    }
+
+    @Test fun pisahBarisBanpangSemuaKeTabPertama() {
+        val keluar = JSONArray().put(1).put("09-12-2026").put(0).put(0).put(0).put(0).put("KELUAR").put(3).put("x")
+        val semua = JSONArray().put(keluar)
+        val (masuk, keluarTab) = MainActivity.pisahBarisPerTab(semua, "banpang", "REBAG HARIAN")
+        assertEquals(1, masuk.length())
+        assertEquals(0, keluarTab.length())
+    }
+
     @Test fun ekstraSetSaldoMengirimSaldoRapiDanPengali() {
         val e = MainActivity.ekstraSetSaldo("REBAG SPHP", 1234.0, 5)
         assertEquals("REBAG SPHP", e.getString("sheet"))
