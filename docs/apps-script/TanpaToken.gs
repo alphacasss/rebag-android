@@ -252,7 +252,7 @@ function doPost(e) {
       for (var iM = 0; iM < isiM.length; iM++) {
         var xM = isiM[iM];
         if (_teks(xM[0]).trim() === '' && _teks(xM[1]).trim() === '') continue;
-        saldoM += _angka(xM[4]) - _angka(xM[7]);
+        saldoM += _angka(xM[4]);
         if (_angka(xM[7]) > 0 || _teks(xM[6]).toUpperCase() === 'KELUAR') {
           pindahM.push([_angka(xM[0]), _tanggal(xM[1]),
             _angka(xM[7]), _teks(xM[8])]);
@@ -265,6 +265,12 @@ function doPost(e) {
         }
       }
       if (!pindahM.length) {
+        // Tidak ada yang dipindah, tapi nomor kedua tab tetap dirapikan.
+        _rapikanNoTab(shMigrasi, JUMLAH_KOLOM, pengali);
+        var shRapiK = ss.getSheetByName(NAMA_TAB_KELUAR);
+        if (shRapiK) _rapikanNoTab(shRapiK, 4, pengali);
+        _refreshRingkasanRingan(shMigrasi, pengali);
+        if (shRapiK) _refreshRingkasanPengeluaran(shRapiK, pengali);
         kunciM.releaseLock();
         return _out({ ok: true, action: 'migrasiPemisahan', dipindah: 0 });
       }
@@ -288,6 +294,8 @@ function doPost(e) {
       }
       shTujuan.getRange(targetTujuan, 1, pindahM.length, 4)
         .setFontSize(10).setValues(pindahM);
+      _rapikanNoTab(shMigrasi, JUMLAH_KOLOM, pengali);
+      _rapikanNoTab(shTujuan, 4, pengali);
       _refreshRingkasanRingan(shMigrasi, pengali);
       _refreshRingkasanPengeluaran(shTujuan, pengali);
       kunciM.releaseLock();
@@ -954,6 +962,24 @@ function _tulisRingkasanPengeluaran(sh, akhirData, pengali, ring) {
   });
 }
 
+/** Rapikan kolom No menjadi 1..n pada sebuah tab tanpa mengubah saldo. */
+function _rapikanNoTab(sh, lebar, pengali) {
+  pengali = _pengali(pengali);
+  var ring = _cariRingkasan(sh);
+  var akhir = ring ? ring - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AKHIR);
+  var n = 0;
+  for (var r = BARIS_DATA_AWAL; r <= akhir; r++) {
+    var isi = sh.getRange(r, 1, 1, lebar).getValues()[0];
+    var kosong = isi.every(function (v) {
+      return String(v === null || v === undefined ? '' : v).trim() === '';
+    });
+    if (kosong) continue;
+    n++;
+    sh.getRange(r, 1).setValue(n);
+  }
+  return n;
+}
+
 /** Segarkan ringkasan tab pengeluaran tanpa menyentuh tab pemasukan. */
 function _refreshRingkasanPengeluaran(sh, pengali) {
   pengali = _pengali(pengali);
@@ -997,8 +1023,8 @@ function _tulisRingkasan(sh, ring, pengali) {
     'Total Kuantum Hasil Rebag (KG)',
     'Total Koli Masuk',
     'Total Beras Keluar',
-    'Total Koli per Hari (netto)',
-    'Total Kuantum per Hari (KG)'
+    'SISA (Masuk - Keluar)',
+    'SISA Kuantum (KG)'
   ];
   var rumus = [
     '=COUNTA(B' + BARIS_DATA_AWAL + ':B' + akhirData + ')',
@@ -1006,11 +1032,9 @@ function _tulisRingkasan(sh, ring, pengali) {
       'COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0)',
     '=C' + (h + 3) + '*' + pengali,
     '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')',
-    '=SUM(H' + BARIS_DATA_AWAL + ':H' + akhirData + ')',
-    '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')-' +
-      'SUM(H' + BARIS_DATA_AWAL + ':H' + akhirData + ')',
-    '=(SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')-' +
-      'SUM(H' + BARIS_DATA_AWAL + ':H' + akhirData + '))*' + pengali
+    '=IFERROR(SUM(PENGELUARAN!C5:C1000),0)',
+    '=IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!C5:C1000),C' + (h + 3) + ')',
+    '=C' + (h + 7) + '*' + pengali
   ];
   for (var i = 0; i < label.length; i++) {
     var baris = h + 2 + i;

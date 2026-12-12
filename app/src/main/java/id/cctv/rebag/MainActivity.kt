@@ -91,6 +91,22 @@ class MainActivity : Activity() {
 
         private const val TAB_KELUAR = "PENGELUARAN"
 
+        fun noBerikutnya(
+            rows: JSONArray, mode: String, tabPemasukan: String, keluarSaja: Boolean
+        ): Int {
+            val target = if (keluarSaja && RebagMode.key(mode) == RebagMode.SPHP)
+                TAB_KELUAR else tabPemasukan
+            var n = 0
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                if (tabUntukBaris(b, mode, tabPemasukan) == target) n++
+            }
+            return n + 1
+        }
+
+        fun kunciBaris(baris: JSONArray, mode: String): String =
+            baris.optString(0).trim() + "|" + tabUntukBaris(baris, mode, "")
+
         fun ekstraTab(tab: String): JSONObject = JSONObject().put("sheet", tab)
 
         fun ekstraSetSaldo(tab: String, saldo: Double, pengali: Int): JSONObject =
@@ -141,7 +157,7 @@ class MainActivity : Activity() {
                     keluar = -masuk
                     masuk = 0.0
                 }
-                saldo += masuk - keluar
+                saldo += masuk
                 b.put(2, rapih(saldo))
                 b.put(3, rapih(saldo * RebagMode.pengali(mode)))
                 b.put(4, rapih(masuk))
@@ -718,11 +734,12 @@ class MainActivity : Activity() {
             bersihkanKeterangan(keluarKetEdit.text.toString()) else ""
         var saldo = totalSebelumnya()
         val pengali = RebagMode.pengali(mode)
+        val noAwal = noBerikutnya(rows, mode, tabPemasukanAktif(), keluarSaja)
         val baru = JSONArray()
         for ((e, h) in deltas) {
-            saldo += e - h
+            saldo += e
             val baris = JSONArray()
-                .put((rows.length() + baru.length() + 1).toString())
+                .put((noAwal + baru.length()).toString())
                 .put(tanggalDipakai)
                 .put(rapih(saldo))
                 .put(rapih(saldo * pengali))
@@ -830,7 +847,8 @@ class MainActivity : Activity() {
         val terakhir = LinkedHashMap<String, JSONArray>()
         for (i in 0 until target.length()) {
             val b = target.optJSONArray(i) ?: continue
-            terakhir[b.optString(0).trim()] = b
+            // No sekarang urut per tab, jadi No saja bisa bentrok antar tab.
+            terakhir[kunciBaris(b, reqMode)] = b
         }
         while (target.length() > 0) target.remove(target.length() - 1)
         val urut = gabungBaris(JSONArray().apply {

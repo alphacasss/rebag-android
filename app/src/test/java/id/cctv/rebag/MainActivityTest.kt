@@ -2,6 +2,7 @@ package id.cctv.rebag
 
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 private const val AKSES = "Minta akses admin: share sheet ke email pemilik script."
@@ -100,6 +101,21 @@ class MainActivityTest {
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
     }
 
+    @Test fun noBerikutnyaDihitungPerTab() {
+        val masuk1 = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
+        val masuk2 = JSONArray().put(2).put("10-12-2026").put(5).put(25).put(5).put(25).put("B01.1.1").put(0).put("")
+        val keluar = JSONArray().put(1).put("09-12-2026").put(7).put(35).put(0).put(0).put("KELUAR").put(3).put("x")
+        val semua = JSONArray().put(masuk1).put(masuk2).put(keluar)
+        assertEquals(3, MainActivity.noBerikutnya(semua, "sphp", "REBAG SPHP", false))
+        assertEquals(2, MainActivity.noBerikutnya(semua, "sphp", "REBAG SPHP", true))
+    }
+
+    @Test fun kunciBarisMembedakanPemasukanDanPengeluaran() {
+        val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
+        val keluar = JSONArray().put(1).put("09-12-2026").put(7).put(35).put(0).put(0).put("KELUAR").put(3).put("x")
+        assertNotEquals(MainActivity.kunciBaris(masuk, "sphp"), MainActivity.kunciBaris(keluar, "sphp"))
+    }
+
     @Test fun rehitungSaldoSetelahGabungBaris() {
         val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
         val keluar = JSONArray().put(2).put("09-12-2026").put(0).put(0).put(0).put(0).put("KELUAR").put(3).put("x")
@@ -108,7 +124,7 @@ class MainActivityTest {
         )
         MainActivity.rehitungSaldo(gabung, "sphp")
         assertEquals("10", gabung.getJSONArray(0).optString(2))
-        assertEquals("7", gabung.getJSONArray(1).optString(2))
+        assertEquals("10", gabung.getJSONArray(1).optString(2))
     }
 
     @Test fun pisahBarisBanpangSemuaKeTabPertama() {

@@ -33,11 +33,23 @@ class ScriptContractTest {
     }
 
     @Test
+    fun skripMigrasiMerapikanNomorPerTab() {
+        skrip.forEach { file ->
+            val isi = file.readText()
+            assertTrue("$file tidak punya _rapikanNoTab", isi.contains("function _rapikanNoTab"))
+            assertTrue("$file tidak merapikan nomor saat tanpa KELUAR",
+                isi.contains("_rapikanNoTab(shMigrasi, JUMLAH_KOLOM, pengali)"))
+        }
+    }
+
+    @Test
     fun skripMigrasiMenjagaSaldoDanPengali() {
         val token = listOf(
-            "saldoM += _angka(xM[4]) - _angka(xM[7])",
+            "saldoM += _angka(xM[4])",
             "xM[2] = saldoM",
-            "xM[3] = saldoM * pengali"
+            "xM[3] = saldoM * pengali",
+            "SISA (Masuk - Keluar)",
+            "IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!"
         )
         skrip.forEach { file ->
             val isi = file.readText()
