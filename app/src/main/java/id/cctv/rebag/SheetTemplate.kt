@@ -100,7 +100,8 @@ object SheetTemplate {
         out += ulang(sheetId, 4, 34, 0, 7, CellFormat()
             .setBackgroundColor(warna("#FFFFFF"))
             .setBorders(borders("#B7C9E2"))
-            .setNumberFormat(angka()), "userEnteredFormat")
+            .setNumberFormat(angka())
+            .setTextFormat(teks("#000000", 10)), "userEnteredFormat")
 
         // Lebar kolom dan freeze 4 baris
         LEBAR_KOLOM.forEachIndexed { i, lebar ->

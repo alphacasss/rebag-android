@@ -164,6 +164,9 @@ class SettingsActivity : Activity() {
         cardSheet.addView(Ui.row(this, Ui.button(this, "Buat Sheet Baru", false) { buatSheetBaru() }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Hapus Sheet", false) { konfirmasiHapusSheet() }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Sync Sheet List", false) { syncSheetList() }))
+        cardSheet.addView(Ui.row(this, Ui.button(this, "Pindahkan Pengeluaran Lama", false) {
+            konfirmasiMigrasi()
+        }))
         cardSheet.addView(Ui.hint(this, "Baca nama sheet dari spreadsheet."))
         root.addView(cardSheet)
 
@@ -423,6 +426,68 @@ class SettingsActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun konfirmasiMigrasi() {
+        if (mode != RebagMode.SPHP) {
+            Toast.makeText(this, "Pemisahan pengeluaran hanya untuk mode Rebag SPHP.",
+                Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!mintaSid()) return
+        val url = urlEdit.text.toString().trim()
+            .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
+        if (!url.startsWith("https://")) {
+            Toast.makeText(this, "Isi URL Web App dulu di Pengaturan.",
+                Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pindahkan Pengeluaran Lama")
+            .setMessage("Pindahkan baris pengeluaran dari tab '${tabAktif()}' ke tab 'PENGELUARAN'?\nSaldo dihitung ulang. Aman dijalankan lagi.")
+            .setPositiveButton("Pindahkan") { _, _ ->
+                Thread {
+                    try {
+                        val body = JSONObject().apply {
+                            put("token", "bebas")
+                            put("action", "migrasiPemisahan")
+                            put("sheet", tabAktif())
+                            put("spreadsheetId", sidAktif())
+                            put("rows", org.json.JSONArray())
+                        }
+                        val conn = URL(url).openConnection() as HttpURLConnection
+                        conn.requestMethod = "POST"
+                        conn.doOutput = true
+                        conn.connectTimeout = 20000
+                        conn.readTimeout = 30000
+                        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                        conn.outputStream.use {
+                            it.write(body.toString().toByteArray(Charsets.UTF_8))
+                        }
+                        val resp = JSONObject(
+                            conn.inputStream.bufferedReader().use { it.readText() }
+                        )
+                        runOnUiThread {
+                            if (resp.optBoolean("ok")) {
+                                Toast.makeText(this@SettingsActivity,
+                                    "Dipindah ${resp.optInt("dipindah")} baris pengeluaran.",
+                                    Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(this@SettingsActivity,
+                                    "Gagal: ${resp.optString("error")}",
+                                    Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            Toast.makeText(this@SettingsActivity,
+                                "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun syncSheetList() {

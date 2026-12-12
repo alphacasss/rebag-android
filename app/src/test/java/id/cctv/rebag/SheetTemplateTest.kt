@@ -31,6 +31,13 @@ class SheetTemplateTest {
         assertEquals(listOf(55, 115, 165, 120, 165, 120, 165), lebar)
     }
 
+    @Test fun areaDataMemakaiUkuranFontSepuluh() {
+        val ada = SheetTemplate.requestFormat(0).any { req ->
+            req.repeatCell?.cell?.userEnteredFormat?.textFormat?.fontSize == 10
+        }
+        assertTrue(ada)
+    }
+
     @Test fun rumusRingkasanMemakaiAkhirDataLima() {
         val teks = SheetTemplate.requestFormat(0).joinToString(" ") { it.toString() }
         assertTrue(teks.contains("=COUNTA(B5:B5)"))
