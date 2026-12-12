@@ -91,6 +91,14 @@ class MainActivity : Activity() {
 
         private const val TAB_KELUAR = "PENGELUARAN"
 
+        fun ekstraTab(tab: String): JSONObject = JSONObject().put("sheet", tab)
+
+        fun ekstraSetSaldo(tab: String, saldo: Double, pengali: Int): JSONObject =
+            JSONObject()
+                .put("sheet", tab)
+                .put("saldo", rapih(saldo))
+                .put("pengali", pengali)
+
         fun normalisasiBaris(b: JSONArray): JSONArray {
             val hasil = JSONArray(b.toString())
             while (hasil.length() < 9) hasil.put(if (hasil.length() == 8) "" else "0")
@@ -715,10 +723,25 @@ class MainActivity : Activity() {
         refresh()
         hitung()
 
-        post("tambah", baru) { resp, _ ->
-            statusText.text = if (resp.optBoolean("ok"))
-                "Terkirim ${resp.optInt("count")} baris ke sheet."
-            else pesanGagal(resp.optString("error"))
+        if (keluarSaja) {
+            post("tambah", baru, ekstraTab(TAB_KELUAR)) { resp, _ ->
+                if (!resp.optBoolean("ok")) {
+                    statusText.text = pesanGagal(resp.optString("error"))
+                    return@post
+                }
+                post("setSaldo", JSONArray(),
+                    ekstraSetSaldo(tabPemasukanAktif(), saldo, pengali)) { respS, _ ->
+                    statusText.text = if (respS.optBoolean("ok"))
+                        "Terkirim ${resp.optInt("count")} baris ke sheet."
+                    else pesanGagal(respS.optString("error"))
+                }
+            }
+        } else {
+            post("tambah", baru) { resp, _ ->
+                statusText.text = if (resp.optBoolean("ok"))
+                    "Terkirim ${resp.optInt("count")} baris ke sheet."
+                else pesanGagal(resp.optString("error"))
+            }
         }
     }
 
@@ -728,54 +751,73 @@ class MainActivity : Activity() {
                 if (mode == reqMode) statusText.text = pesanGagal(resp.optString("error"))
                 return@post
             }
-            val data = resp.optJSONArray("rows") ?: JSONArray()
-            // Response dari mode asal tidak boleh masuk ke mode yang sedang tampil.
-            val target = if (reqMode == mode) rows
-            else JSONArray(prefs.getString(RebagMode.rowsKey(reqMode), null)
-                ?: RebagMode.rowsAwal(reqMode, prefs.getString("rows", null)))
-
-            var baru = 0
-            for (i in 0 until data.length()) {
-                val mentah = data.optJSONArray(i) ?: continue
-                if (mentah.length() < 7 || angka(mentah.optString(0)) == 0.0 ||
-                    mentah.optString(6).trim().isEmpty()
-                ) continue
-                val b = normalisasiBaris(mentah)
-                if (jumlahSama(target, b) <= jumlahSamaSebelum(data, i, b)) {
-                    val bNormal = JSONArray().apply {
-                        put(b.optString(0))
-                        put(normalisasiTanggal(b.optString(1)))
-                        put(b.optString(2))
-                        put(b.optString(3))
-                        put(b.optString(4))
-                        put(b.optString(5))
-                        put(b.optString(6))
-                        put(b.optString(7))
-                        put(b.optString(8))
-                    }
-                    target.put(bNormal)
-                    baru++
+            val baru = terapkanBacaan(resp.optJSONArray("rows") ?: JSONArray(), reqMode)
+            if (RebagMode.key(mode) != RebagMode.SPHP || reqMode != mode) {
+                if (reqMode == mode) statusText.text = "Ditarik $baru baris baru dari sheet."
+                return@post
+            }
+            post("bacaPengeluaran", JSONArray(), ekstraTab(TAB_KELUAR)) { respK, reqModeK ->
+                if (!respK.optBoolean("ok")) {
+                    statusText.text = "Ditarik $baru baris baru dari sheet. (pengeluaran gagal)"
+                    return@post
                 }
-            }
-            // Baris sheet yang baru ditarik menggantikan versi lokal yang basi,
-            // supaya penjumlahan koli tidak dobol.
-            val terakhir = LinkedHashMap<String, JSONArray>()
-            for (i in 0 until target.length()) {
-                val b = target.optJSONArray(i) ?: continue
-                val kunci = b.optString(0).trim()
-                terakhir[kunci] = b
-            }
-            while (target.length() > 0) target.remove(target.length() - 1)
-            terakhir.values.forEach { target.put(it) }
-
-            prefs.edit().putString(RebagMode.rowsKey(reqMode), target.toString()).apply()
-            if (reqMode == mode) {
-                rows = target
-                refresh()
-                hitung()
-                statusText.text = "Ditarik $baru baris baru dari sheet."
+                val baruK = terapkanBacaan(
+                    respK.optJSONArray("rows") ?: JSONArray(), reqModeK
+                )
+                statusText.text = "Ditarik ${baru + baruK} baris baru dari sheet."
             }
         }
+    }
+
+    private fun terapkanBacaan(data: JSONArray, reqMode: String): Int {
+        // Response dari mode asal tidak boleh masuk ke mode yang sedang tampil.
+        val target = if (reqMode == mode) rows
+        else JSONArray(prefs.getString(RebagMode.rowsKey(reqMode), null)
+            ?: RebagMode.rowsAwal(reqMode, prefs.getString("rows", null)))
+
+        var baru = 0
+        for (i in 0 until data.length()) {
+            val mentah = data.optJSONArray(i) ?: continue
+            if (mentah.length() < 7 || angka(mentah.optString(0)) == 0.0 ||
+                mentah.optString(6).trim().isEmpty()
+            ) continue
+            val b = normalisasiBaris(mentah)
+            if (jumlahSama(target, b) <= jumlahSamaSebelum(data, i, b)) {
+                val bNormal = JSONArray().apply {
+                    put(b.optString(0))
+                    put(normalisasiTanggal(b.optString(1)))
+                    put(b.optString(2))
+                    put(b.optString(3))
+                    put(b.optString(4))
+                    put(b.optString(5))
+                    put(b.optString(6))
+                    put(b.optString(7))
+                    put(b.optString(8))
+                }
+                target.put(bNormal)
+                baru++
+            }
+        }
+        // Baris sheet yang baru ditarik menggantikan versi lokal yang basi,
+        // supaya penjumlahan koli tidak dobol.
+        val terakhir = LinkedHashMap<String, JSONArray>()
+        for (i in 0 until target.length()) {
+            val b = target.optJSONArray(i) ?: continue
+            terakhir[b.optString(0).trim()] = b
+        }
+        while (target.length() > 0) target.remove(target.length() - 1)
+        val urut = gabungBaris(JSONArray().apply {
+            terakhir.values.forEach { put(it) }
+        }, JSONArray())
+        for (i in 0 until urut.length()) target.put(urut.optJSONArray(i))
+
+        prefs.edit().putString(RebagMode.rowsKey(reqMode), target.toString()).apply()
+        if (reqMode == mode) {
+            rows = target
+            refresh()
+            hitung()
+        }
+        return baru
     }
 
     private fun jumlahSama(list: JSONArray, b: JSONArray): Int {
@@ -1048,13 +1090,26 @@ class MainActivity : Activity() {
                 refresh()
                 hitung()
                 statusText.text = "Baris diubah. Menyinkron ke sheet..."
+                val tabEdit = tabUntukBaris(baru, mode, tabPemasukanAktif())
                 post("edit", JSONArray(),
                     JSONObject().put("lama", lama).put("baru", baru)
+                        .put("sheet", tabEdit)
                 ) { resp, _ ->
-                    statusText.text = if (resp.optBoolean("ok"))
-                        "Perubahan terkirim ke sheet."
-                    else
-                        pesanGagal(resp.optString("error"))
+                    if (!resp.optBoolean("ok")) {
+                        statusText.text = pesanGagal(resp.optString("error"))
+                        return@post
+                    }
+                    if (tabEdit == TAB_KELUAR) {
+                        post("setSaldo", JSONArray(),
+                            ekstraSetSaldo(
+                                tabPemasukanAktif(), totalSebelumnya(),
+                                RebagMode.pengali(mode)
+                            )) { respS, _ ->
+                            statusText.text = if (respS.optBoolean("ok"))
+                                "Perubahan terkirim ke sheet."
+                            else pesanGagal(respS.optString("error"))
+                        }
+                    } else statusText.text = "Perubahan terkirim ke sheet."
                 }
             }
             .setNegativeButton("Batal", null)
@@ -1068,20 +1123,40 @@ class MainActivity : Activity() {
             .setPositiveButton("Hapus") { _, _ ->
                 val b = rows.optJSONArray(index)
                 if (b != null) {
+                    val tabHapus = tabUntukBaris(b, mode, tabPemasukanAktif())
                     rows.remove(index)
                     prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                     refresh()
                     hitung()
-                    post("hapus", JSONArray().put(b)) { resp, _ ->
-                        statusText.text = if (resp.optBoolean("ok"))
+                    post("hapus", JSONArray().put(b), ekstraTab(tabHapus)) { resp, _ ->
+                        if (!resp.optBoolean("ok")) {
+                            statusText.text = pesanGagal(resp.optString("error"))
+                            return@post
+                        }
+                        if (tabHapus == TAB_KELUAR) {
+                            post("setSaldo", JSONArray(),
+                                ekstraSetSaldo(
+                                    tabPemasukanAktif(), totalSebelumnya(),
+                                    RebagMode.pengali(mode)
+                                )) { respS, _ ->
+                                statusText.text = if (respS.optBoolean("ok"))
+                                    "${resp.optInt("count")} baris dihapus dari sheet."
+                                else pesanGagal(respS.optString("error"))
+                            }
+                        } else statusText.text =
                             "${resp.optInt("count")} baris dihapus dari sheet."
-                        else pesanGagal(resp.optString("error"))
                     }
                 }
             }
             .setNegativeButton("Batal", null)
             .show()
     }
+
+    private fun tabPemasukanAktif(): String = RebagMode.sheetTersimpan(
+        RebagMode.key(mode),
+        prefs.getString(RebagMode.sheetKey(mode), null),
+        prefs.getString("sheetName", "REBAG HARIAN")
+    )
 
     private fun post(
         action: String, data: JSONArray,
@@ -1104,11 +1179,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Isi ID spreadsheet SPHP di Pengaturan.", Toast.LENGTH_SHORT).show()
             return
         }
-        val requestSheet = RebagMode.sheetTersimpan(
-            requestMode,
-            prefs.getString(RebagMode.sheetKey(requestMode), null),
-            prefs.getString("sheetName", "REBAG HARIAN")
-        )
+        val requestSheet = tabPemasukanAktif()
         Thread {
             try {
                 val body = JSONObject().apply {
@@ -1154,11 +1225,23 @@ class MainActivity : Activity() {
                 refresh()
                 hitung()
                 statusText.text = "Data lokal dihapus. Menghapus dari sheet..."
-                // Aksi "hapus" didukung semua versi script; kirim semua baris
-                post("hapus", semua) { resp, _ ->
-                    statusText.text = if (resp.optBoolean("ok"))
-                        "Data dihapus (${resp.optInt("count")} baris dari sheet)."
-                    else pesanGagal(resp.optString("error"))
+                val (bagianMasuk, bagianKeluar) =
+                    pisahBarisPerTab(semua, mode, tabPemasukanAktif())
+                post("clear", bagianMasuk) { resp, _ ->
+                    if (!resp.optBoolean("ok")) {
+                        statusText.text = pesanGagal(resp.optString("error"))
+                        return@post
+                    }
+                    if (bagianKeluar.length() == 0) {
+                        statusText.text =
+                            "Data dihapus (${resp.optInt("count")} baris dari sheet)."
+                        return@post
+                    }
+                    post("clear", bagianKeluar, ekstraTab(TAB_KELUAR)) { respK, _ ->
+                        statusText.text = if (respK.optBoolean("ok"))
+                            "Data dihapus (${resp.optInt("count") + respK.optInt("count")} baris dari sheet)."
+                        else pesanGagal(respK.optString("error"))
+                    }
                 }
                 Toast.makeText(this, "Data dihapus.", Toast.LENGTH_SHORT).show()
             }
