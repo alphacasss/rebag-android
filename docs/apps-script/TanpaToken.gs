@@ -267,6 +267,7 @@ function doPost(e) {
       if (!pindahM.length) {
         // Tidak ada yang dipindah, tapi nomor kedua tab tetap dirapikan.
         _rapikanNoTab(shMigrasi, JUMLAH_KOLOM, pengali);
+        _rapikanAkumulasi(shMigrasi, JUMLAH_KOLOM, pengali);
         var shRapiK = ss.getSheetByName(NAMA_TAB_KELUAR);
         if (shRapiK) _rapikanNoTab(shRapiK, 4, pengali);
         _refreshRingkasanRingan(shMigrasi, pengali);
@@ -978,6 +979,25 @@ function _rapikanNoTab(sh, lebar, pengali) {
     sh.getRange(r, 1).setValue(n);
   }
   return n;
+}
+
+/** Isi ulang kolom C/D dengan akumulasi koli masuk (tanpa pengeluaran). */
+function _rapikanAkumulasi(sh, lebar, pengali) {
+  pengali = _pengali(pengali);
+  var ring = _cariRingkasan(sh);
+  var akhir = ring ? ring - 1 : Math.max(sh.getLastRow(), BARIS_DATA_AWAL);
+  var saldo = 0;
+  for (var r = BARIS_DATA_AWAL; r <= akhir; r++) {
+    var isi = sh.getRange(r, 1, 1, lebar).getValues()[0];
+    var kosong = isi.every(function (v) {
+      return String(v === null || v === undefined ? '' : v).trim() === '';
+    });
+    if (kosong) continue;
+    saldo += _angka(isi[4]);
+    sh.getRange(r, 3, 1, 2).setValues([[saldo, saldo * pengali]])
+      .setFontSize(10);
+  }
+  return saldo;
 }
 
 /** Segarkan ringkasan tab pengeluaran tanpa menyentuh tab pemasukan. */

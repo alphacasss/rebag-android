@@ -37,6 +37,9 @@ class ScriptContractTest {
         skrip.forEach { file ->
             val isi = file.readText()
             assertTrue("$file tidak punya _rapikanNoTab", isi.contains("function _rapikanNoTab"))
+            assertTrue("$file tidak punya _rapikanAkumulasi", isi.contains("function _rapikanAkumulasi"))
+            assertTrue("$file tidak memperbaiki akumulasi saat tanpa KELUAR",
+                isi.contains("_rapikanAkumulasi(shMigrasi, JUMLAH_KOLOM, pengali)"))
             assertTrue("$file tidak merapikan nomor saat tanpa KELUAR",
                 isi.contains("_rapikanNoTab(shMigrasi, JUMLAH_KOLOM, pengali)"))
         }
