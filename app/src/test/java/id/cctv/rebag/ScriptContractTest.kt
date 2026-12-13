@@ -55,6 +55,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun kartuRekapTidakDibatasiSphp() {
+        val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("Judul kartu belum diganti",
+            isi.contains("Ui.title(this, \"REKAP PER TANGGAL\")"))
+        assertTrue("Kartu masih disembunyikan di Banpang",
+            !isi.contains("keluarRingkasCard.visibility = if (sphpAktif)"))
+        assertTrue("Rendering belum pakai rekapPerTanggal",
+            isi.contains("rekapPerTanggal(rows, mode)"))
+    }
+
+    @Test
     fun skripMenyediakanAksiCekbaru() {
         val token = listOf(
             "aksi === 'cekbaru'",

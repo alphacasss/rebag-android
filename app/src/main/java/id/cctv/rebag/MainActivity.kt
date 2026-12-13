@@ -627,9 +627,9 @@ class MainActivity : Activity() {
         daftarKeluarCard.addView(daftarKeluarLayout)
         root.addView(daftarKeluarCard)
 
-        // Ringkasan beras keluar per tanggal (hanya dipakai di mode SPHP)
+        // Rekap per tanggal (dipakai di kedua mode)
         keluarRingkasCard = Ui.card(this)
-        keluarRingkasCard.addView(Ui.title(this, "KELUAR PER TANGGAL"))
+        keluarRingkasCard.addView(Ui.title(this, "REKAP PER TANGGAL"))
         keluarRingkasLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -737,9 +737,6 @@ class MainActivity : Activity() {
         }
         if (::barisStatSphpLayout.isInitialized) {
             barisStatSphpLayout.visibility = if (sphpAktif) View.VISIBLE else View.GONE
-        }
-        if (::keluarRingkasCard.isInitialized) {
-            keluarRingkasCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
         }
         if (::simpanRebagButton.isInitialized) {
             simpanRebagButton.text = labelSimpan(mode)
@@ -989,7 +986,6 @@ class MainActivity : Activity() {
         var hasil = 0.0
         var koli = 0.0
         val nilai = ArrayList<Double>()
-        val data = ArrayList<Triple<String, Double, Double>>()
         for (i in 0 until rows.length()) {
             val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
             var masuk = angka(b.optString(4))
@@ -1001,7 +997,6 @@ class MainActivity : Activity() {
             val netto = masuk - keluar
             koli += netto
             nilai.add(netto)
-            data.add(Triple(b.optString(1), masuk, keluar))
             if (mode == RebagMode.SPHP && keluar > 0)
                 daftarKeluarLayout.addView(barisView(b, i))
             else
@@ -1024,19 +1019,37 @@ class MainActivity : Activity() {
         statSisa.text = rapih(s.third)
 
         keluarRingkasLayout.removeAllViews()
-        if (mode == RebagMode.SPHP) {
-            val ringkas = ringkasKeluar(data)
-            if (ringkas.isEmpty()) {
-                keluarRingkasLayout.addView(Ui.hint(this, "Belum ada data."))
-            } else {
-                for (r in ringkas) {
-                    keluarRingkasLayout.addView(TextView(this).apply {
-                        text = "${r.tanggal}  •  Keluar ${rapih(r.keluar)}  •  Masuk ${rapih(r.masuk)}"
-                        textSize = 13f
+        val rekap = rekapPerTanggal(rows, mode)
+        val header = Ui.row(this, *labelKolomRekap(mode).map { judul ->
+            TextView(this).apply {
+                text = judul
+                textSize = 10f
+                setTextColor(Ui.ACCENT_DARK)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+            }
+        }.toTypedArray())
+        keluarRingkasLayout.addView(header)
+        if (rekap.isEmpty()) {
+            keluarRingkasLayout.addView(Ui.hint(this, "Belum ada data."))
+        } else {
+            for (r in rekap) {
+                val nilaiBaris = if (mode == RebagMode.SPHP)
+                    listOf(r.tanggal, rapih(r.masuk), rapih(r.keluar), rapih(r.kuantum))
+                else
+                    listOf(r.tanggal, rapih(r.masuk), rapih(r.kuantum))
+                keluarRingkasLayout.addView(Ui.row(this, *nilaiBaris.map { teks ->
+                    TextView(this).apply {
+                        text = teks
+                        textSize = 11f
                         setTextColor(Ui.TEXT)
-                        setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
-                    })
-                }
+                        layoutParams = LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                        )
+                    }
+                }.toTypedArray()))
             }
         }
     }
