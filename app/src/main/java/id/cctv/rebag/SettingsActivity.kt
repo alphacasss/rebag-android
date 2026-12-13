@@ -1,9 +1,12 @@
 package id.cctv.rebag
 
 import android.app.AlertDialog
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -256,16 +259,20 @@ class SettingsActivity : Activity() {
             if (mode == RebagMode.BANPANG) tabBanpangEdit.setText(tabBaru)
             else tabSphpEdit.setText(tabBaru)
         }
+        val lamaAktif = prefs.getBoolean("notif_aktif", true)
+        val lamaInterval = prefs.getInt("notif_interval", 15)
+        val baruAktif = notifAktif.isChecked
+        val baruInterval = when (intervalSpn.selectedItemPosition) {
+            1 -> 30
+            2 -> 60
+            else -> 15
+        }
         prefs.edit()
             .putString("url", url)
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
-            .putBoolean("notif_aktif", notifAktif.isChecked)
-            .putInt("notif_interval", when (intervalSpn.selectedItemPosition) {
-                1 -> 30
-                2 -> 60
-                else -> 15
-            })
+            .putBoolean("notif_aktif", baruAktif)
+            .putInt("notif_interval", baruInterval)
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
             .putString(RebagMode.sidKey(RebagMode.SPHP),
                 RebagMode.sheetIdDariLink(sidSphpEdit.text.toString()))
@@ -277,8 +284,18 @@ class SettingsActivity : Activity() {
             .putString(RebagMode.sheetKey(RebagMode.SPHP),
                 tabSphpEdit.text.toString().trim().ifBlank { RebagMode.SPHP_TAB })
             .apply()
-        if (notifAktif.isChecked) DataBaruWorker.jadwalkanUlang(this)
-        else DataBaruWorker.batalkan(this)
+        if (notifikasiBerubah(lamaAktif, lamaInterval, baruAktif, baruInterval)) {
+            if (baruAktif) DataBaruWorker.jadwalkanUlang(this)
+            else DataBaruWorker.batalkan(this)
+            if (perluMintaIzin(baruAktif, Build.VERSION.SDK_INT,
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                        PackageManager.PERMISSION_GRANTED)
+            ) {
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS), 771
+                )
+            }
+        }
         Toast.makeText(this, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
     }
 
@@ -583,5 +600,15 @@ class SettingsActivity : Activity() {
         val selected = tabAktif().trim()
         val idx = if (selected != null && selected.isNotEmpty()) daftar.indexOf(selected) else -1
         sheetSpn.setSelection(if (idx >= 0) idx else 0)
+    }
+
+    companion object {
+        fun perluMintaIzin(aktif: Boolean, api: Int, granted: Boolean): Boolean =
+            aktif && api >= 33 && !granted
+
+        fun notifikasiBerubah(
+            lamaAktif: Boolean, lamaInterval: Int,
+            baruAktif: Boolean, baruInterval: Int
+        ): Boolean = lamaAktif != baruAktif || lamaInterval != baruInterval
     }
 }
