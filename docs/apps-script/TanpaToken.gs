@@ -79,7 +79,7 @@ function doPost(e) {
     }
 
     var aksi = body.action || 'tambah';
-    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar' && aksi !== 'setSaldo' && aksi !== 'bacaPengeluaran' && aksi !== 'migrasiPemisahan') {
+    if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar' && aksi !== 'setSaldo' && aksi !== 'bacaPengeluaran' && aksi !== 'migrasiPemisahan' && aksi !== 'cekbaru') {
       return _out({ ok: false, error: 'Tidak ada baris' });
     }
 
@@ -150,6 +150,43 @@ function doPost(e) {
     }
 
     // baca tidak boleh memformat ulang sheet — itu yang bikin lambat sampai timeout.
+    // Hitung cepat jumlah baris tanpa menulis apa pun (dipakai notifikasi).
+    if (aksi === 'cekbaru') {
+      var shCek = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
+      var masukCek = 0;
+      if (shCek) {
+        var ringCek = _cariRingkasan(shCek);
+        var akhirCek = ringCek ? ringCek - 1
+          : Math.max(shCek.getLastRow(), BARIS_DATA_AKHIR);
+        var isiCek = shCek.getRange(BARIS_DATA_AWAL, 1,
+          Math.max(1, akhirCek - BARIS_DATA_AWAL + 1), JUMLAH_KOLOM).getValues();
+        for (var ic = 0; ic < isiCek.length; ic++) {
+          var kosongCek = isiCek[ic].every(function (v) {
+            return String(v === null || v === undefined ? '' : v).trim() === '';
+          });
+          if (!kosongCek) masukCek++;
+        }
+      }
+      var keluarCek = 0;
+      var shCekK = ss.getSheetByName(NAMA_TAB_KELUAR);
+      if (shCekK) {
+        var ringCekK = _cariRingkasan(shCekK);
+        var akhirCekK = ringCekK ? ringCekK - 1
+          : Math.max(shCekK.getLastRow(), BARIS_DATA_AKHIR);
+        var isiCekK = shCekK.getRange(BARIS_DATA_AWAL, 1,
+          Math.max(1, akhirCekK - BARIS_DATA_AWAL + 1),
+          JUMLAH_KOLOM_KELUAR).getValues();
+        for (var jc = 0; jc < isiCekK.length; jc++) {
+          var kosongCekK = isiCekK[jc].every(function (v) {
+            return String(v === null || v === undefined ? '' : v).trim() === '';
+          });
+          if (!kosongCekK) keluarCek++;
+        }
+      }
+      return _out({ ok: true, action: 'cekbaru',
+        masuk: masukCek, keluar: keluarCek });
+    }
+
     if (aksi === 'baca') {
       var shBaca = ss.getSheetByName(body.sheet || body.tab || NAMA_TAB);
       if (!shBaca) return _out({ ok: true, rows: [], count: 0, action: 'baca' });

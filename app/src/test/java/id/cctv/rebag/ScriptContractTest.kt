@@ -33,6 +33,21 @@ class ScriptContractTest {
     }
 
     @Test
+    fun skripMenyediakanAksiCekbaru() {
+        val token = listOf(
+            "aksi === 'cekbaru'",
+            "masuk: masukCek",
+            "keluar: keluarCek"
+        )
+        skrip.forEach { file ->
+            val isi = file.readText()
+            token.forEach { t ->
+                assertTrue("$file tidak mengandung '$t'", isi.contains(t))
+            }
+        }
+    }
+
+    @Test
     fun skripMenghapusRekapLamaTabPengeluaran() {
         skrip.forEach { file ->
             val isi = file.readText()
