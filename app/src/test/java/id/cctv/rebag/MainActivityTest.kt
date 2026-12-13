@@ -2,7 +2,9 @@ package id.cctv.rebag
 
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val AKSES = "Minta akses admin: share sheet ke email pemilik script."
@@ -99,6 +101,18 @@ class MainActivityTest {
         assertEquals("Dibeli pak RT", MainActivity.bersihkanKeterangan("  Dibeli pak RT  "))
         assertEquals("", MainActivity.bersihkanKeterangan(null))
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
+    }
+
+    @Test fun adaDataBaruMendeteksiPenambahan() {
+        assertFalse(MainActivity.adaDataBaru(4, 24, 4, 24))
+        assertTrue(MainActivity.adaDataBaru(4, 24, 5, 24))
+        assertTrue(MainActivity.adaDataBaru(4, 24, 4, 25))
+        assertFalse(MainActivity.adaDataBaru(28, 0, 28, 0))
+    }
+
+    @Test fun kunciNotifPerMode() {
+        assertEquals("notif_masuk_sphp", RebagMode.notifMasukKey("sphp"))
+        assertEquals("notif_keluar_banpang", RebagMode.notifKeluarKey("banpang"))
     }
 
     @Test fun tarikDataTidakMenyimpanBarisBasi() {

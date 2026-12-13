@@ -91,6 +91,17 @@ class MainActivity : Activity() {
 
         private const val TAB_KELUAR = "PENGELUARAN"
 
+        fun adaDataBaru(
+            masukLokal: Int, keluarLokal: Int, masukSheet: Int, keluarSheet: Int
+        ): Boolean = masukSheet > masukLokal || keluarSheet > keluarLokal
+
+        fun simpanBaseline(context: Context, mode: String, masuk: Int, keluar: Int) {
+            context.getSharedPreferences("rebag", Context.MODE_PRIVATE).edit()
+                .putInt(RebagMode.notifMasukKey(mode), masuk)
+                .putInt(RebagMode.notifKeluarKey(mode), keluar)
+                .apply()
+        }
+
         fun noBerikutnya(
             rows: JSONArray, mode: String, tabPemasukan: String, keluarSaja: Boolean
         ): Int {

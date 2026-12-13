@@ -23,6 +23,10 @@ object RebagMode {
 
     fun draftKey(mode: String): String = "draft_${key(mode)}"
 
+    fun notifMasukKey(mode: String): String = "notif_masuk_${key(mode)}"
+
+    fun notifKeluarKey(mode: String): String = "notif_keluar_${key(mode)}"
+
     fun pengali(mode: String): Int = if (key(mode) == SPHP) 5 else 10
 
     fun masukKeluar(nilai: Double): Pair<Double, Double> =
