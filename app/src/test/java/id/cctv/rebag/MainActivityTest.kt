@@ -119,6 +119,30 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun csvTeksKoma() {
+        assertEquals("\"a,b\"", MainActivity.csvTeks("a,b"))
+        assertEquals("polos", MainActivity.csvTeks("polos"))
+    }
+
+    @Test fun csvTeksKutip() {
+        assertEquals("\"a \"\"b\"\" c\"", MainActivity.csvTeks("a \"b\" c"))
+        assertEquals("\"baris\nbaru\"", MainActivity.csvTeks("baris\nbaru"))
+    }
+
+    @Test fun csvBarisNormalisasiBarisPendek() {
+        val rows = JSONArray().put(JSONArray().put("1").put("09-12-2026").put("2"))
+        val csv = MainActivity.csvBaris(rows)
+        val baris = csv.trim().lines()[1]
+        assertEquals(9, baris.split(',').size)
+        assertEquals("0", baris.split(',')[3])
+    }
+
+    @Test fun csvBarisKosongHanyaHeader() {
+        val csv = MainActivity.csvBaris(JSONArray())
+        assertEquals(1, csv.trim().lines().size)
+        assertTrue(csv.startsWith("No,Tanggal,"))
+    }
+
     @Test fun deltasSimpanSphpMemisahKolom() {
         assertEquals(listOf(10.0 to 0.0, 0.0 to 3.0),
             MainActivity.deltasSimpan("sphp", 10.0, 3.0))

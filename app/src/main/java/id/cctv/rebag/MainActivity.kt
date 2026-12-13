@@ -319,6 +319,28 @@ class MainActivity : Activity() {
             else
                 listOf("Tanggal", "Koli Masuk", "Kuantum")
 
+        fun csvTeks(teks: String): String {
+            val aman = teks.replace("\"", "\"\"")
+            return if (aman.any { it == ',' || it == '"' || it == '\n' || it == '\r' })
+                "\"$aman\"" else aman
+        }
+
+        fun csvBaris(rows: JSONArray): String {
+            val hasil = StringBuilder(
+                "No,Tanggal,Total Hasil Rebag,Kuantum,Koli Masuk,Kuantum Masuk," +
+                    "Lokasi Tumpukan,Beras Keluar,Keterangan\n"
+            )
+            for (i in 0 until rows.length()) {
+                val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
+                for (k in 0..8) {
+                    if (k > 0) hasil.append(',')
+                    hasil.append(csvTeks(b.optString(k)))
+                }
+                hasil.append('\n')
+            }
+            return hasil.toString()
+        }
+
         fun pesanGagal(teks: String, httpStatus: Int = 0): String =
             if (httpStatus == 403 || teks.contains("permission", true) ||
                 teks.contains("403")
