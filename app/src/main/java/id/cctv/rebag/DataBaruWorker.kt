@@ -1,0 +1,156 @@
+package id.cctv.rebag
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+
+/** Pengecek berkala apakah sheet menerima baris baru dari perangkat lain. */
+class DataBaruWorker(
+    context: Context, params: WorkerParameters
+) : Worker(context, params) {
+
+    override fun doWork(): Result {
+        return try {
+            val prefs = applicationContext.getSharedPreferences(
+                "rebag", Context.MODE_PRIVATE
+            )
+            val mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
+            val url = MainActivity.urlWebApp(prefs.getString("url", ""))
+            if (!url.startsWith("https://")) return Result.success()
+
+            val sheet = RebagMode.sheetTersimpan(
+                mode,
+                prefs.getString(RebagMode.sheetKey(mode), null),
+                prefs.getString("sheetName", "REBAG HARIAN")
+            )
+            val sid = SheetsManager.idSheet(
+                mode,
+                prefs.getString(RebagMode.sidKey(mode), SheetTemplate.SPREADSHEET_ID_SPHP),
+                SheetTemplate.SPREADSHEET_ID
+            )
+            if (sid.isBlank()) return Result.success()
+
+            val body = JSONObject().apply {
+                put("token", "bebas")
+                put("action", "cekbaru")
+                put("sheet", sheet)
+                put("spreadsheetId", sid)
+                put("rows", org.json.JSONArray())
+            }.toString()
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 20000
+            conn.readTimeout = 30000
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val teks = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) return Result.retry()
+
+            val resp = JSONObject(teks)
+            if (!resp.optBoolean("ok")) return Result.retry()
+            val masukSheet = resp.optInt("masuk")
+            val keluarSheet = resp.optInt("keluar")
+
+            val masukLokal = prefs.getInt(RebagMode.notifMasukKey(mode), -1)
+            val keluarLokal = prefs.getInt(RebagMode.notifKeluarKey(mode), -1)
+            if (masukLokal < 0 || keluarLokal < 0) {
+                MainActivity.simpanBaseline(
+                    applicationContext, mode, masukSheet, keluarSheet
+                )
+                return Result.success()
+            }
+
+            if (MainActivity.adaDataBaru(
+                    masukLokal, keluarLokal, masukSheet, keluarSheet
+                )) {
+                val bolehNotifikasi = Build.VERSION.SDK_INT < 33 ||
+                    ContextCompat.checkSelfPermission(
+                        applicationContext, Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                if (bolehNotifikasi) {
+                    buatChannel()
+                    tampilkanNotifikasi()
+                }
+            }
+            MainActivity.simpanBaseline(
+                applicationContext, mode, masukSheet, keluarSheet
+            )
+            Result.success()
+        } catch (e: Exception) {
+            Result.retry()
+        }
+    }
+
+    private fun buatChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = applicationContext.getSystemService(
+                NotificationManager::class.java
+            )
+            manager?.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID, "Data baru", NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+        }
+    }
+
+    private fun tampilkanNotifikasi() {
+        val intent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            applicationContext, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notifikasi = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Rebag Harian")
+            .setContentText("Ada data baru — tekan Tarik Data")
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(applicationContext).notify(1, notifikasi)
+    }
+
+    companion object {
+        const val CHANNEL_ID = "data_baru"
+        private const val NAMA_WORK = "cek_data_baru"
+
+        fun jadwalkan(context: Context) {
+            val permintaan = PeriodicWorkRequestBuilder<DataBaruWorker>(
+                15, TimeUnit.MINUTES
+            )
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                NAMA_WORK, ExistingPeriodicWorkPolicy.KEEP, permintaan
+            )
+        }
+    }
+}

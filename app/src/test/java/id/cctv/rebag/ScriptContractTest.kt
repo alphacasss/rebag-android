@@ -33,6 +33,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun workerMenyiapkanNotifikasiDataBaru() {
+        val file = File(root, "app/src/main/java/id/cctv/rebag/DataBaruWorker.kt")
+        assertTrue("File Worker tidak ada: $file", file.exists())
+        val isi = file.readText()
+        assertTrue("Worker tidak punya channel data_baru",
+            isi.contains("CHANNEL_ID = \"data_baru\""))
+        assertTrue("Worker tidak punya teks notifikasi",
+            isi.contains("Ada data baru — tekan Tarik Data"))
+    }
+
+    @Test
     fun skripMenyediakanAksiCekbaru() {
         val token = listOf(
             "aksi === 'cekbaru'",
