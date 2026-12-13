@@ -66,6 +66,28 @@ class ScriptContractTest {
     }
 
     @Test
+    fun pengaturanNotifikasi() {
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue(s.contains("\"NOTIFIKASI DATA BARU\""))
+        assertTrue(s.contains("notif_aktif"))
+        assertTrue(s.contains("notif_interval"))
+        assertTrue(s.contains("DataBaruWorker.jadwalkanUlang(this)"))
+        assertTrue(s.contains("DataBaruWorker.batalkan(this)"))
+    }
+
+    @Test
+    fun workerHentikanSaatDimatikan() {
+        val w = File(root, "app/src/main/java/id/cctv/rebag/DataBaruWorker.kt").readText()
+        assertTrue(w.contains("notifikasiAktif(prefs)"))
+    }
+
+    @Test
+    fun jadwalkanUlangPakaiReplace() {
+        val w = File(root, "app/src/main/java/id/cctv/rebag/DataBaruWorker.kt").readText()
+        assertTrue(w.contains("ExistingPeriodicWorkPolicy.REPLACE"))
+    }
+
+    @Test
     fun tombolEksporCsv() {
         val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue("Tombol Ekspor CSV belum ada", isi.contains("\"Ekspor CSV\""))

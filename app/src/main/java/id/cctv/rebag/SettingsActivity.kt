@@ -24,6 +24,8 @@ class SettingsActivity : Activity() {
     private lateinit var urlEdit: EditText
     private lateinit var updateEdit: EditText
     private lateinit var autoCheck: CheckBox
+    private lateinit var notifAktif: CheckBox
+    private lateinit var intervalSpn: Spinner
     private lateinit var etSheetBaru: EditText
     private lateinit var sheetSpn: Spinner
     private lateinit var sheetsManager: SheetsManager
@@ -109,6 +111,31 @@ class SettingsActivity : Activity() {
         }
         card.addView(autoCheck)
         root.addView(card)
+
+        // --- NOTIFIKASI DATA BARU ---
+        val cardNotif = Ui.card(this).apply {
+            addView(Ui.title(context, "NOTIFIKASI DATA BARU"))
+        }
+        notifAktif = CheckBox(this).apply {
+            text = "Notifikasi data baru aktif"
+            textSize = 13f
+            isChecked = prefs.getBoolean("notif_aktif", true)
+            setPadding(0, dp(this@SettingsActivity, 8f), 0, dp(this@SettingsActivity, 4f))
+        }
+        cardNotif.addView(notifAktif)
+        cardNotif.addView(Ui.label(this, "Interval pengecekan sheet"))
+        val pilihanInterval = arrayOf("15 menit", "30 menit", "60 menit")
+        intervalSpn = Spinner(this).apply {
+            adapter = ArrayAdapter(this@SettingsActivity,
+                android.R.layout.simple_spinner_item, pilihanInterval).also {
+                it.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line)
+            }
+        }
+        val intervalTersimpan = prefs.getInt("notif_interval", 15)
+        intervalSpn.setSelection(if (intervalTersimpan == 30) 1
+            else if (intervalTersimpan == 60) 2 else 0)
+        cardNotif.addView(intervalSpn)
+        root.addView(cardNotif)
 
         // --- MANAJEMEN SHEET ---
         val cardSheet = Ui.card(this).apply { addView(Ui.title(context, "MANAJEMEN SHEET")) }
@@ -233,6 +260,12 @@ class SettingsActivity : Activity() {
             .putString("url", url)
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
+            .putBoolean("notif_aktif", notifAktif.isChecked)
+            .putInt("notif_interval", when (intervalSpn.selectedItemPosition) {
+                1 -> 30
+                2 -> 60
+                else -> 15
+            })
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
             .putString(RebagMode.sidKey(RebagMode.SPHP),
                 RebagMode.sheetIdDariLink(sidSphpEdit.text.toString()))
@@ -244,6 +277,8 @@ class SettingsActivity : Activity() {
             .putString(RebagMode.sheetKey(RebagMode.SPHP),
                 tabSphpEdit.text.toString().trim().ifBlank { RebagMode.SPHP_TAB })
             .apply()
+        if (notifAktif.isChecked) DataBaruWorker.jadwalkanUlang(this)
+        else DataBaruWorker.batalkan(this)
         Toast.makeText(this, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
     }
 

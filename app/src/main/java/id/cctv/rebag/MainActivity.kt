@@ -671,7 +671,8 @@ class MainActivity : Activity() {
             UpdateManager(this).cek(false)
         }
 
-        if (Build.VERSION.SDK_INT >= 33 &&
+        val notifAktif = DataBaruWorker.notifikasiAktif(prefs)
+        if (notifAktif && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -679,7 +680,8 @@ class MainActivity : Activity() {
                 arrayOf(Manifest.permission.POST_NOTIFICATIONS), 771
             )
         }
-        DataBaruWorker.jadwalkan(this)
+        if (notifAktif) DataBaruWorker.jadwalkan(this)
+        else DataBaruWorker.batalkan(this)
     }
 
     private fun simpanDraft() {
