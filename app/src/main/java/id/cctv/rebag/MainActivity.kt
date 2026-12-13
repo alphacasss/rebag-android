@@ -321,6 +321,34 @@ class MainActivity : Activity() {
             else
                 listOf("Tanggal", "Koli Masuk", "Kuantum")
 
+        fun kunciAntrean(mode: String): String = "pending_" + RebagMode.key(mode)
+
+        fun jumlahAntrean(antrean: JSONArray): Int = antrean.length()
+
+        fun tambahAntrean(antrean: JSONArray, item: JSONObject): JSONArray {
+            val hasil = JSONArray()
+            val id = item.optString("id")
+            var ada = false
+            for (i in 0 until antrean.length()) {
+                val lama = antrean.optJSONObject(i) ?: continue
+                if (id.isNotBlank() && lama.optString("id") == id) {
+                    hasil.put(item)
+                    ada = true
+                } else hasil.put(lama)
+            }
+            if (!ada) hasil.put(item)
+            return hasil
+        }
+
+        fun hapusAntrean(antrean: JSONArray, id: String): JSONArray {
+            val hasil = JSONArray()
+            for (i in 0 until antrean.length()) {
+                val lama = antrean.optJSONObject(i) ?: continue
+                if (lama.optString("id") != id) hasil.put(lama)
+            }
+            return hasil
+        }
+
         fun csvTeks(teks: String): String {
             val aman = teks.replace("\"", "\"\"")
             return if (aman.any { it == ',' || it == '"' || it == '\n' || it == '\r' })

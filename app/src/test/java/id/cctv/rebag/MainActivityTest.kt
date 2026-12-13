@@ -1,6 +1,7 @@
 package id.cctv.rebag
 
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -117,6 +118,29 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("banpang"))
         assertEquals(listOf("Tanggal", "Koli Masuk", "Keluar", "Kuantum"),
             MainActivity.labelKolomRekap("sphp"))
+    }
+
+    @Test fun antreanKosong() {
+        assertEquals(0, MainActivity.jumlahAntrean(JSONArray()))
+    }
+
+    @Test fun antreanIdUnik() {
+        val a = MainActivity.tambahAntrean(JSONArray(), JSONObject().put("id", "x"))
+        val b = MainActivity.tambahAntrean(a, JSONObject().put("id", "x"))
+        assertEquals(1, MainActivity.jumlahAntrean(b))
+    }
+
+    @Test fun hapusAntreanById() {
+        val a = MainActivity.tambahAntrean(JSONArray(), JSONObject().put("id", "x"))
+        val b = MainActivity.tambahAntrean(a, JSONObject().put("id", "y"))
+        val sisa = MainActivity.hapusAntrean(b, "x")
+        assertEquals(1, MainActivity.jumlahAntrean(sisa))
+        assertEquals("y", sisa.getJSONObject(0).getString("id"))
+    }
+
+    @Test fun kunciAntreanPerMode() {
+        assertEquals("pending_banpang", MainActivity.kunciAntrean("banpang"))
+        assertEquals("pending_sphp", MainActivity.kunciAntrean("sphp"))
     }
 
     @Test fun csvTeksKoma() {
