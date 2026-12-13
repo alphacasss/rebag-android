@@ -66,6 +66,15 @@ class ScriptContractTest {
     }
 
     @Test
+    fun retryAntrean() {
+        val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(isi.contains("private fun retryAntrean()"))
+        assertTrue(isi.contains("\"Retry\""))
+        assertTrue(isi.contains("antreanMode(requestMode)"))
+        assertTrue(isi.contains("menunggu Retry"))
+    }
+
+    @Test
     fun pengaturanNotifikasi() {
         val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
         assertTrue(s.contains("\"NOTIFIKASI DATA BARU\""))

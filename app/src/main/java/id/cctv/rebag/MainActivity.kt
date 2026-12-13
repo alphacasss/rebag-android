@@ -33,6 +33,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 class MainActivity : Activity() {
 
@@ -45,6 +46,8 @@ class MainActivity : Activity() {
     private lateinit var btnSphp: Button
 
     private lateinit var statusText: TextView
+    private lateinit var antreanText: TextView
+    private lateinit var retryButton: Button
     private lateinit var statTotal: TextView
     private lateinit var statKuantum: TextView
     private lateinit var statKoli: TextView
@@ -521,6 +524,16 @@ class MainActivity : Activity() {
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
         statusCard.addView(statusText)
+        antreanText = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Ui.DANGER)
+            visibility = View.GONE
+        }
+        statusCard.addView(antreanText)
+        retryButton = Ui.button(this, "Retry", false) { retryAntrean() }.apply {
+            visibility = View.GONE
+        }
+        statusCard.addView(retryButton)
         root.addView(statusCard)
 
         // Ringkasan atas
@@ -710,6 +723,7 @@ class MainActivity : Activity() {
         }
         if (notifAktif) DataBaruWorker.jadwalkan(this)
         else DataBaruWorker.batalkan(this)
+        perbaruiIndikatorAntrean()
     }
 
     private fun simpanDraft() {
@@ -1106,6 +1120,7 @@ class MainActivity : Activity() {
                 keluarRingkasLayout.addView(barisRekap(nilaiBaris, 11f, false))
             }
         }
+        perbaruiIndikatorAntrean()
     }
 
     private fun barisView(mentah: JSONArray, index: Int): LinearLayout {
@@ -1344,6 +1359,85 @@ class MainActivity : Activity() {
         prefs.getString("sheetName", "REBAG HARIAN")
     )
 
+    private fun antreanMode(modeIni: String): JSONArray {
+        val teks = prefs.getString(kunciAntrean(modeIni), null) ?: return JSONArray()
+        return try {
+            JSONArray(teks)
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun simpanAntreanMode(modeIni: String, antrean: JSONArray) {
+        prefs.edit().putString(kunciAntrean(modeIni), antrean.toString()).apply()
+    }
+
+    private fun hapusAntreanItem(modeIni: String, id: String) {
+        simpanAntreanMode(modeIni, hapusAntrean(antreanMode(modeIni), id))
+    }
+
+    private fun perbaruiIndikatorAntrean() {
+        if (!::antreanText.isInitialized) return
+        val jumlah = jumlahAntrean(antreanMode(RebagMode.key(mode)))
+        antreanText.visibility = if (jumlah > 0) View.VISIBLE else View.GONE
+        retryButton.visibility = if (jumlah > 0) View.VISIBLE else View.GONE
+        if (jumlah > 0) antreanText.text = "$jumlah operasi menunggu Retry."
+    }
+
+    private fun retryAntrean() {
+        val modeIni = RebagMode.key(mode)
+        val antrean = antreanMode(modeIni)
+        if (antrean.length() == 0) {
+            statusText.text = "Tidak ada data yang menunggu."
+            perbaruiIndikatorAntrean()
+            return
+        }
+        statusText.text = "Mengirim ulang ${antrean.length()} operasi..."
+        for (i in 0 until antrean.length()) {
+            val item = antrean.optJSONObject(i) ?: continue
+            kirimUlangItem(modeIni, item)
+        }
+    }
+
+    private fun kirimUlangItem(modeIni: String, item: JSONObject) {
+        Thread {
+            try {
+                val body = JSONObject().apply {
+                    put("token", "bebas")
+                    put("sheet", item.optString("sheet"))
+                    put("spreadsheetId", item.optString("sid"))
+                    put("pengali", item.optInt("pengali"))
+                    put("action", item.optString("action"))
+                    put("rows", item.optJSONArray("rows") ?: JSONArray())
+                    val e = item.optJSONObject("extra")
+                    e?.keys()?.forEach { k -> put(k, e.get(k)) }
+                }.toString()
+                val conn = URL(item.optString("url")).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                if (code !in 200..299) throw Exception("HTTP $code")
+                val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                runOnUiThread {
+                    val sukses = resp.optBoolean("ok")
+                    if (sukses) hapusAntreanItem(modeIni, item.optString("id"))
+                    statusText.text = if (sukses) "Operasi terkirim ulang."
+                    else pesanGagal(resp.optString("error"))
+                    perbaruiIndikatorAntrean()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    statusText.text = pesanGagal(e.message ?: "")
+                    perbaruiIndikatorAntrean()
+                }
+            }
+        }.start()
+    }
+
     private fun post(
         action: String, data: JSONArray,
         extra: JSONObject? = null, cb: (JSONObject, String) -> Unit
@@ -1366,6 +1460,10 @@ class MainActivity : Activity() {
             return
         }
         val requestSheet = tabPemasukanAktif()
+        val bisaAntre = action !in setOf(
+            "baca", "bacaPengeluaran", "cekbaru", "daftar", "update"
+        )
+        val idAntrean = UUID.randomUUID().toString()
         Thread {
             try {
                 val body = JSONObject().apply {
@@ -1391,10 +1489,34 @@ class MainActivity : Activity() {
                 val teks = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code !in 200..299) throw Exception("HTTP $code: $teks")
                 val resp = JSONObject(teks)
-                runOnUiThread { cb(resp, requestMode) }
+                runOnUiThread {
+                    if (bisaAntre) hapusAntreanItem(requestMode, idAntrean)
+                    cb(resp, requestMode)
+                    perbaruiIndikatorAntrean()
+                }
             } catch (e: Exception) {
                 val pesan = pesanGagal(e.message ?: "")
-                runOnUiThread { statusText.text = pesan }
+                runOnUiThread {
+                    if (bisaAntre) {
+                        val item = JSONObject()
+                            .put("id", idAntrean)
+                            .put("action", action)
+                            .put("rows", data)
+                            .put("extra", extra ?: JSONObject())
+                            .put("sheet", requestSheet)
+                            .put("sid", sid)
+                            .put("url", url)
+                            .put("pengali", RebagMode.pengali(requestMode))
+                            .put("waktu", hariIni())
+                        val lama = antreanMode(requestMode)
+                        simpanAntreanMode(requestMode, tambahAntrean(lama, item))
+                        statusText.text = "$pesan — " +
+                            "${jumlahAntrean(antreanMode(requestMode))} operasi menunggu Retry."
+                    } else {
+                        statusText.text = pesan
+                    }
+                    perbaruiIndikatorAntrean()
+                }
             }
         }.start()
     }
