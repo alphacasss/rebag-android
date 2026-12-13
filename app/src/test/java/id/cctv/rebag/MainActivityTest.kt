@@ -103,6 +103,18 @@ class MainActivityTest {
         assertEquals(60, MainActivity.bersihkanKeterangan("x".repeat(100)).length)
     }
 
+    @Test fun hitungJumlahPerTabUntukBaseline() {
+        val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50).put(10).put(50).put("A01.1.1").put(0).put("")
+        val keluar = JSONArray().put(2).put("09-12-2026").put(7).put(35).put(0).put(0).put("KELUAR").put(3).put("x")
+        val semua = JSONArray().put(masuk).put(keluar)
+        val (m, k) = MainActivity.hitungJumlahPerTab(semua, "sphp")
+        assertEquals(1, m)
+        assertEquals(1, k)
+        val (m2, k2) = MainActivity.hitungJumlahPerTab(semua, "banpang")
+        assertEquals(2, m2)
+        assertEquals(0, k2)
+    }
+
     @Test fun adaDataBaruMendeteksiPenambahan() {
         assertFalse(MainActivity.adaDataBaru(4, 24, 4, 24))
         assertTrue(MainActivity.adaDataBaru(4, 24, 5, 24))

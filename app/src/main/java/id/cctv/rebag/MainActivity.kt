@@ -6,6 +6,8 @@ import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -94,6 +96,16 @@ class MainActivity : Activity() {
         fun adaDataBaru(
             masukLokal: Int, keluarLokal: Int, masukSheet: Int, keluarSheet: Int
         ): Boolean = masukSheet > masukLokal || keluarSheet > keluarLokal
+
+        fun hitungJumlahPerTab(rows: JSONArray, mode: String): Pair<Int, Int> {
+            var masuk = 0
+            var keluar = 0
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                if (tabUntukBaris(b, mode, "") == TAB_KELUAR) keluar++ else masuk++
+            }
+            return masuk to keluar
+        }
 
         fun simpanBaseline(context: Context, mode: String, masuk: Int, keluar: Int) {
             context.getSharedPreferences("rebag", Context.MODE_PRIVATE).edit()
@@ -596,6 +608,16 @@ class MainActivity : Activity() {
         if (prefs.getBoolean("autoUpdate", true)) {
             UpdateManager(this).cek(false)
         }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS), 771
+            )
+        }
+        DataBaruWorker.jadwalkan(this)
     }
 
     private fun simpanDraft() {
@@ -761,6 +783,11 @@ class MainActivity : Activity() {
         ).show()
     }
 
+    private fun perbaruiBaseline() {
+        val (m, k) = hitungJumlahPerTab(rows, mode)
+        simpanBaseline(this, mode, m, k)
+    }
+
     private fun totalSebelumnya(): Double {
         if (rows.length() == 0) return 0.0
         val terakhir = rows.optJSONArray(rows.length() - 1) ?: return 0.0
@@ -825,6 +852,7 @@ class MainActivity : Activity() {
         simpanDraft()
         refresh()
         hitung()
+        perbaruiBaseline()
 
         if (keluarSaja) {
             post("tambah", baru, ekstraTab(TAB_KELUAR)) { resp, _ ->
@@ -912,6 +940,7 @@ class MainActivity : Activity() {
             rows = target
             refresh()
             hitung()
+            perbaruiBaseline()
         }
         return baru
     }
@@ -1138,6 +1167,7 @@ class MainActivity : Activity() {
                 prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                 refresh()
                 hitung()
+                perbaruiBaseline()
                 statusText.text = "Baris diubah. Menyinkron ke sheet..."
                 val tabEdit = tabUntukBaris(baru, mode, tabPemasukanAktif())
                 post("edit", JSONArray(),
@@ -1178,6 +1208,7 @@ class MainActivity : Activity() {
                     prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                     refresh()
                     hitung()
+                    perbaruiBaseline()
                     post("hapus", JSONArray().put(b), ekstraTab(tabHapus)) { resp, _ ->
                         if (!resp.optBoolean("ok")) {
                             statusText.text = pesanGagal(resp.optString("error"))
@@ -1274,6 +1305,7 @@ class MainActivity : Activity() {
                 prefs.edit().putString(RebagMode.rowsKey(mode), rows.toString()).apply()
                 refresh()
                 hitung()
+                perbaruiBaseline()
                 statusText.text = "Data lokal dihapus. Menghapus dari sheet..."
                 val (bagianMasuk, bagianKeluar) =
                     pisahBarisPerTab(semua, mode, tabPemasukanAktif())
