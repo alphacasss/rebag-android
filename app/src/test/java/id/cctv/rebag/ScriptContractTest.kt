@@ -66,6 +66,15 @@ class ScriptContractTest {
     }
 
     @Test
+    fun barisRekapMemakaiLebarPenuh() {
+        val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("Tidak ada helper baris rekap", isi.contains("private fun barisRekap("))
+        assertTrue("Baris rekap tidak memakai MATCH_PARENT",
+            Regex("""baris\.layoutParams = LinearLayout\.LayoutParams\([\s\S]{0,120}?MATCH_PARENT""")
+                .containsMatchIn(isi))
+    }
+
+    @Test
     fun skripMenyediakanAksiCekbaru() {
         val token = listOf(
             "aksi === 'cekbaru'",

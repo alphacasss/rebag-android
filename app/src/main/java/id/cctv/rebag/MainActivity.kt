@@ -980,6 +980,26 @@ class MainActivity : Activity() {
         return baru
     }
 
+    private fun barisRekap(
+        teks: List<String>, ukuran: Float, tebal: Boolean
+    ): LinearLayout {
+        val baris = Ui.row(this, *teks.map { isi ->
+            TextView(this).apply {
+                text = isi
+                textSize = ukuran
+                setTextColor(if (tebal) Ui.ACCENT_DARK else Ui.TEXT)
+                if (tebal) setTypeface(null, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+            }
+        }.toTypedArray())
+        baris.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        return baris
+    }
+
     private fun refresh() {
         daftarLayout.removeAllViews()
         if (::daftarKeluarLayout.isInitialized) daftarKeluarLayout.removeAllViews()
@@ -1020,18 +1040,7 @@ class MainActivity : Activity() {
 
         keluarRingkasLayout.removeAllViews()
         val rekap = rekapPerTanggal(rows, mode)
-        val header = Ui.row(this, *labelKolomRekap(mode).map { judul ->
-            TextView(this).apply {
-                text = judul
-                textSize = 10f
-                setTextColor(Ui.ACCENT_DARK)
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                )
-            }
-        }.toTypedArray())
-        keluarRingkasLayout.addView(header)
+        keluarRingkasLayout.addView(barisRekap(labelKolomRekap(mode), 10f, true))
         if (rekap.isEmpty()) {
             keluarRingkasLayout.addView(Ui.hint(this, "Belum ada data."))
         } else {
@@ -1040,16 +1049,7 @@ class MainActivity : Activity() {
                     listOf(r.tanggal, rapih(r.masuk), rapih(r.keluar), rapih(r.kuantum))
                 else
                     listOf(r.tanggal, rapih(r.masuk), rapih(r.kuantum))
-                keluarRingkasLayout.addView(Ui.row(this, *nilaiBaris.map { teks ->
-                    TextView(this).apply {
-                        text = teks
-                        textSize = 11f
-                        setTextColor(Ui.TEXT)
-                        layoutParams = LinearLayout.LayoutParams(
-                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                        )
-                    }
-                }.toTypedArray()))
+                keluarRingkasLayout.addView(barisRekap(nilaiBaris, 11f, false))
             }
         }
     }
