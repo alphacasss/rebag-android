@@ -66,6 +66,14 @@ class ScriptContractTest {
     }
 
     @Test
+    fun tombolEksporCsv() {
+        val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("Tombol Ekspor CSV belum ada", isi.contains("\"Ekspor CSV\""))
+        assertTrue("Chooser CSV belum ada", isi.contains("Intent.ACTION_SEND"))
+        assertTrue("Tipe CSV salah", isi.contains("\"text/csv\""))
+    }
+
+    @Test
     fun barisRekapMemakaiLebarPenuh() {
         val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue("Tidak ada helper baris rekap", isi.contains("private fun barisRekap("))

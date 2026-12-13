@@ -22,8 +22,10 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -629,7 +631,7 @@ class MainActivity : Activity() {
                 setTextColor(Ui.DANGER)
                 background = Ui.pressable(Ui.DANGER_LIGHT, 10f, Ui.DANGER)
             },
-            Ui.button(this, "Batal", false) {}
+            Ui.button(this, "Ekspor CSV", false) { eksporCsv() }
         ))
         root.addView(clearData)
 
@@ -1365,6 +1367,28 @@ class MainActivity : Activity() {
                 runOnUiThread { statusText.text = pesan }
             }
         }.start()
+    }
+
+    private fun eksporCsv() {
+        if (rows.length() == 0) {
+            statusText.text = "Belum ada data untuk diekspor."
+            return
+        }
+        try {
+            val nama = "rebag-${RebagMode.key(mode)}-${hariIni().replace("-", "")}.csv"
+            val file = File(cacheDir, nama)
+            file.writeText(csvBaris(rows))
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, "Bagikan CSV"))
+            statusText.text = "CSV siap dibagikan."
+        } catch (e: Exception) {
+            statusText.text = "Gagal membuat CSV: ${e.message}"
+        }
     }
 
     private fun hapusSemua() {
