@@ -41,6 +41,17 @@ class ScriptContractTest {
             isi.contains("CHANNEL_ID = \"data_baru\""))
         assertTrue("Worker tidak punya teks notifikasi",
             isi.contains("Ada data baru — tekan Tarik Data"))
+        val notif = isi.indexOf("tampilkanNotifikasi()")
+        assertTrue("Worker tidak mengecek izin sebelum notifikasi",
+            isi.indexOf("bolehNotifikasi") in 0 until notif)
+        assertTrue("Worker tidak memperbarui baseline setelah notifikasi",
+            isi.indexOf("MainActivity.simpanBaseline(", notif) > notif)
+        assertTrue("cekbaru tidak memakai filter No/Lokasi yang sama dengan aplikasi",
+            skrip.all { f ->
+                val t = f.readText()
+                t.contains("_angka(isiCek[ic][0]) !== 0") &&
+                    t.contains("_teks(isiCek[ic][6]).trim() !== ''")
+            })
     }
 
     @Test

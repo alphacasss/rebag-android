@@ -107,11 +107,16 @@ class MainActivity : Activity() {
             return masuk to keluar
         }
 
+        fun baselineAman(lama: Int, baru: Int): Int = maxOf(lama, baru)
+
         fun simpanBaseline(context: Context, mode: String, masuk: Int, keluar: Int) {
-            context.getSharedPreferences("rebag", Context.MODE_PRIVATE).edit()
-                .putInt(RebagMode.notifMasukKey(mode), masuk)
-                .putInt(RebagMode.notifKeluarKey(mode), keluar)
-                .apply()
+            val prefs = context.getSharedPreferences("rebag", Context.MODE_PRIVATE)
+            val keyM = RebagMode.notifMasukKey(mode)
+            val keyK = RebagMode.notifKeluarKey(mode)
+            prefs.edit()
+                .putInt(keyM, baselineAman(prefs.getInt(keyM, -1), masuk))
+                .putInt(keyK, baselineAman(prefs.getInt(keyK, -1), keluar))
+                .commit()
         }
 
         fun noBerikutnya(

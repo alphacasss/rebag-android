@@ -164,7 +164,8 @@ function doPost(e) {
           var kosongCek = isiCek[ic].every(function (v) {
             return String(v === null || v === undefined ? '' : v).trim() === '';
           });
-          if (!kosongCek) masukCek++;
+          if (!kosongCek && _angka(isiCek[ic][0]) !== 0 &&
+              _teks(isiCek[ic][6]).trim() !== '') masukCek++;
         }
       }
       var keluarCek = 0;
