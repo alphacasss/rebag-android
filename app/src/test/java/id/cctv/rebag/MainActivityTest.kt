@@ -53,6 +53,72 @@ class MainActivityTest {
         assertEquals(1.0, hasil[0].keluar, 0.0)
     }
 
+    @Test fun rekapPerTanggalMenggabungkanDanMenghitungKuantum() {
+        val rows = JSONArray().apply {
+            put(JSONArray().put("1").put("09-12-2026").put("0").put("0")
+                .put("10").put("50").put("A01.1.1").put("0").put(""))
+            put(JSONArray().put("2").put("09-12-2026").put("0").put("0")
+                .put("5").put("25").put("A01.1.2").put("0").put(""))
+            put(JSONArray().put("3").put("09-12-2026").put("0").put("0")
+                .put("0").put("0").put("KELUAR").put("3").put("ket"))
+            put(JSONArray().put("4").put("10-12-2026").put("0").put("0")
+                .put("2").put("10").put("A02.1.1").put("0").put(""))
+        }
+        val hasil = MainActivity.rekapPerTanggal(rows, "sphp")
+        assertEquals(2, hasil.size)
+        assertEquals("09-12-2026", hasil[0].tanggal)
+        assertEquals(15.0, hasil[0].masuk, 0.0)
+        assertEquals(3.0, hasil[0].keluar, 0.0)
+        assertEquals(60.0, hasil[0].kuantum, 0.0)
+        assertEquals("10-12-2026", hasil[1].tanggal)
+        assertEquals(10.0, hasil[1].kuantum, 0.0)
+    }
+
+    @Test fun rekapPerTanggalBanpangPengaliSepuluh() {
+        val rows = JSONArray().put(JSONArray().put("1").put("09-12-2026")
+            .put("0").put("0").put("2").put("20").put("A01.1.1").put("0").put(""))
+        val hasil = MainActivity.rekapPerTanggal(rows, "banpang")
+        assertEquals(0.0, hasil[0].keluar, 0.0)
+        assertEquals(20.0, hasil[0].kuantum, 0.0)
+    }
+
+    @Test fun rekapPerTanggalBarisLamaNegatif() {
+        val rows = JSONArray().put(JSONArray().put("1").put("09-12-2026")
+            .put("0").put("0").put("-3").put("0").put("").put("0").put(""))
+        val hasil = MainActivity.rekapPerTanggal(rows, "sphp")
+        assertEquals(0.0, hasil[0].masuk, 0.0)
+        assertEquals(3.0, hasil[0].keluar, 0.0)
+        assertEquals(-15.0, hasil[0].kuantum, 0.0)
+    }
+
+    @Test fun rekapPerTanggalLewatiTanggalKosong() {
+        val rows = JSONArray().put(JSONArray().put("1").put("  ")
+            .put("0").put("0").put("2").put("0").put("A01.1.1").put("0").put(""))
+        assertTrue(MainActivity.rekapPerTanggal(rows, "sphp").isEmpty())
+    }
+
+    @Test fun rekapPerTanggalUrutanPertama() {
+        val rows = JSONArray().apply {
+            put(JSONArray().put("1").put("11-12-2026").put("0").put("0")
+                .put("1").put("0").put("A01.1.1").put("0").put(""))
+            put(JSONArray().put("2").put("09-12-2026").put("0").put("0")
+                .put("1").put("0").put("A01.1.1").put("0").put(""))
+            put(JSONArray().put("3").put("11-12-2026").put("0").put("0")
+                .put("1").put("0").put("A01.1.1").put("0").put(""))
+        }
+        val hasil = MainActivity.rekapPerTanggal(rows, "sphp")
+        assertEquals("11-12-2026", hasil[0].tanggal)
+        assertEquals("09-12-2026", hasil[1].tanggal)
+        assertEquals(2.0, hasil[0].masuk, 0.0)
+    }
+
+    @Test fun labelKolomRekapPerMode() {
+        assertEquals(listOf("Tanggal", "Koli Masuk", "Kuantum"),
+            MainActivity.labelKolomRekap("banpang"))
+        assertEquals(listOf("Tanggal", "Koli Masuk", "Keluar", "Kuantum"),
+            MainActivity.labelKolomRekap("sphp"))
+    }
+
     @Test fun deltasSimpanSphpMemisahKolom() {
         assertEquals(listOf(10.0 to 0.0, 0.0 to 3.0),
             MainActivity.deltasSimpan("sphp", 10.0, 3.0))

@@ -286,6 +286,39 @@ class MainActivity : Activity() {
             return hasil.values.toList()
         }
 
+        data class RekapTanggal(
+            val tanggal: String, val masuk: Double, val keluar: Double, val kuantum: Double
+        )
+
+        fun rekapPerTanggal(rows: JSONArray, mode: String): List<RekapTanggal> {
+            val hasil = LinkedHashMap<String, RekapTanggal>()
+            for (i in 0 until rows.length()) {
+                val b = normalisasiBaris(rows.optJSONArray(i) ?: continue)
+                val tanggal = b.optString(1).trim()
+                if (tanggal.isEmpty()) continue
+                var masuk = angka(b.optString(4))
+                var keluar = angka(b.optString(7))
+                if (mode == RebagMode.SPHP && masuk < 0) {
+                    keluar = -masuk
+                    masuk = 0.0
+                }
+                val lama = hasil[tanggal] ?: RekapTanggal(tanggal, 0.0, 0.0, 0.0)
+                hasil[tanggal] = RekapTanggal(
+                    tanggal, lama.masuk + masuk, lama.keluar + keluar, 0.0
+                )
+            }
+            val pengali = RebagMode.pengali(mode)
+            return hasil.values.map {
+                it.copy(kuantum = (it.masuk - it.keluar) * pengali)
+            }
+        }
+
+        fun labelKolomRekap(mode: String): List<String> =
+            if (mode == RebagMode.SPHP)
+                listOf("Tanggal", "Koli Masuk", "Keluar", "Kuantum")
+            else
+                listOf("Tanggal", "Koli Masuk", "Kuantum")
+
         fun pesanGagal(teks: String, httpStatus: Int = 0): String =
             if (httpStatus == 403 || teks.contains("permission", true) ||
                 teks.contains("403")
