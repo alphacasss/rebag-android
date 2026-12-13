@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -33,6 +34,7 @@ class DataBaruWorker(
             val prefs = applicationContext.getSharedPreferences(
                 "rebag", Context.MODE_PRIVATE
             )
+            if (!notifikasiAktif(prefs)) return Result.success()
             val mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
             val url = MainActivity.urlWebApp(prefs.getString("url", ""))
             if (!url.startsWith("https://")) return Result.success()
@@ -138,9 +140,26 @@ class DataBaruWorker(
         const val CHANNEL_ID = "data_baru"
         private const val NAMA_WORK = "cek_data_baru"
 
-        fun jadwalkan(context: Context) {
+        fun notifikasiAktifDariNilai(tersimpan: Boolean?): Boolean = tersimpan ?: true
+
+        fun notifikasiAktif(prefs: SharedPreferences): Boolean =
+            notifikasiAktifDariNilai(
+                if (prefs.contains("notif_aktif"))
+                    prefs.getBoolean("notif_aktif", true)
+                else null
+            )
+
+        fun intervalMenit(tersimpan: Int): Long = when (tersimpan) {
+            30 -> 30L
+            60 -> 60L
+            else -> 15L
+        }
+
+        fun jadwalkan(context: Context, ganti: Boolean = false) {
+            val prefs = context.getSharedPreferences("rebag", Context.MODE_PRIVATE)
+            val menit = intervalMenit(prefs.getInt("notif_interval", 15))
             val permintaan = PeriodicWorkRequestBuilder<DataBaruWorker>(
-                15, TimeUnit.MINUTES
+                menit, TimeUnit.MINUTES
             )
                 .setConstraints(
                     Constraints.Builder()
@@ -149,8 +168,17 @@ class DataBaruWorker(
                 )
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                NAMA_WORK, ExistingPeriodicWorkPolicy.KEEP, permintaan
+                NAMA_WORK,
+                if (ganti) ExistingPeriodicWorkPolicy.REPLACE
+                else ExistingPeriodicWorkPolicy.KEEP,
+                permintaan
             )
+        }
+
+        fun jadwalkanUlang(context: Context) = jadwalkan(context, true)
+
+        fun batalkan(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(NAMA_WORK)
         }
     }
 }
