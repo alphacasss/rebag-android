@@ -66,6 +66,15 @@ class ScriptContractTest {
     }
 
     @Test
+    fun tombolEksporExcel() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("\"Ekspor Excel\""))
+        assertTrue(m.contains("ExcelExporter.buatXlsx("))
+        assertTrue(m.contains(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+    }
+
+    @Test
     fun notifikasiTarikSaatAktivitasSudahDibuka() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("override fun onNewIntent("))

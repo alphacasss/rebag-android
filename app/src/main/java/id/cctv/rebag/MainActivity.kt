@@ -677,6 +677,9 @@ class MainActivity : Activity() {
             },
             Ui.button(this, "Ekspor CSV", false) { eksporCsv() }
         ))
+        clearData.addView(Ui.row(this,
+            Ui.button(this, "Ekspor Excel", false) { eksporExcel() }
+        ))
         root.addView(clearData)
 
         // Daftar rebag harian
@@ -1540,6 +1543,31 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun eksporExcel() {
+        try {
+            val teksSphp = if (mode == RebagMode.SPHP) rows.toString()
+            else prefs.getString(RebagMode.rowsKey(RebagMode.SPHP), null) ?: "[]"
+            val teksBanpang = if (mode == RebagMode.BANPANG) rows.toString()
+            else prefs.getString(RebagMode.rowsKey(RebagMode.BANPANG), null) ?: "[]"
+            val data = ExcelExporter.buatXlsx(
+                JSONArray(teksSphp), JSONArray(teksBanpang),
+                RebagMode.pengali(RebagMode.SPHP), RebagMode.pengali(RebagMode.BANPANG)
+            )
+            val file = File(cacheDir, "rebag-${hariIni().replace("-", "")}.xlsx")
+            file.writeBytes(data)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, "Bagikan Excel"))
+            statusText.text = "Excel siap dibagikan."
+        } catch (e: Exception) {
+            statusText.text = "Gagal membuat Excel: ${e.message}"
+        }
     }
 
     private fun eksporCsv() {
