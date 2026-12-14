@@ -66,6 +66,15 @@ class ScriptContractTest {
     }
 
     @Test
+    fun kelolaAntreanUi() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("\"BELUM TERKIRIM\""))
+        assertTrue(m.contains("\"Hapus Antrean\""))
+        assertTrue(m.contains("\"Kirim Ulang\""))
+        assertTrue(m.contains("ringkasAntrean(antrean)"))
+    }
+
+    @Test
     fun tokenWebAppDicekScript() {
         skrip.forEach { f ->
             val t = f.readText()

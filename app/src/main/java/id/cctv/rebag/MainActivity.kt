@@ -49,6 +49,8 @@ class MainActivity : Activity() {
     private lateinit var btnSphp: Button
 
     private lateinit var statusText: TextView
+    private lateinit var antreanCard: LinearLayout
+    private lateinit var antreanDaftarLayout: LinearLayout
     private lateinit var antreanText: TextView
     private lateinit var retryButton: Button
     private lateinit var statTotal: TextView
@@ -589,6 +591,19 @@ class MainActivity : Activity() {
         }
         statusCard.addView(retryButton)
         root.addView(statusCard)
+
+        // Antrean operasi yang belum terkirim
+        antreanCard = Ui.card(this).apply { visibility = View.GONE }
+        antreanCard.addView(Ui.title(this, "BELUM TERKIRIM"))
+        antreanDaftarLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        antreanCard.addView(antreanDaftarLayout)
+        antreanCard.addView(Ui.row(this,
+            Ui.button(this, "Kirim Ulang", false) { retryAntrean() },
+            Ui.button(this, "Hapus Antrean", false) { konfirmasiHapusAntrean() }
+        ))
+        root.addView(antreanCard)
 
         // Ringkasan atas
         val ringkas = Ui.card(this)
@@ -1491,10 +1506,33 @@ class MainActivity : Activity() {
 
     private fun perbaruiIndikatorAntrean() {
         if (!::antreanText.isInitialized) return
-        val jumlah = jumlahAntrean(antreanMode(RebagMode.key(mode)))
+        val antrean = antreanMode(RebagMode.key(mode))
+        val jumlah = jumlahAntrean(antrean)
         antreanText.visibility = if (jumlah > 0) View.VISIBLE else View.GONE
         retryButton.visibility = if (jumlah > 0) View.VISIBLE else View.GONE
         if (jumlah > 0) antreanText.text = "$jumlah operasi menunggu Retry."
+        if (!::antreanCard.isInitialized) return
+        antreanCard.visibility = if (jumlah > 0) View.VISIBLE else View.GONE
+        antreanDaftarLayout.removeAllViews()
+        for (r in ringkasAntrean(antrean)) {
+            antreanDaftarLayout.addView(Ui.hint(this,
+                "${r.tanggal} • ${r.aksi} • ${r.jumlah} baris"))
+        }
+    }
+
+    private fun konfirmasiHapusAntrean() {
+        val modeIni = RebagMode.key(mode)
+        val jumlah = jumlahAntrean(antreanMode(modeIni))
+        AlertDialog.Builder(this)
+            .setTitle("Hapus antrean")
+            .setMessage("Hapus $jumlah operasi yang belum terkirim? Data lokal tidak berubah.")
+            .setPositiveButton("Hapus") { _, _ ->
+                simpanAntreanMode(modeIni, hapusSemuaAntrean(antreanMode(modeIni)))
+                statusText.text = "Antrean dihapus."
+                perbaruiIndikatorAntrean()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun retryAntrean() {
