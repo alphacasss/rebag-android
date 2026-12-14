@@ -123,6 +123,11 @@ class MainActivity : Activity() {
             val tanggal: String, val aksi: String, val jumlah: Int
         )
 
+        fun adaKonflik(
+            masukLokal: Int, keluarLokal: Int,
+            masukSheet: Int, keluarSheet: Int
+        ): Boolean = masukSheet > masukLokal || keluarSheet > keluarLokal
+
         fun ringkasAntrean(antrean: JSONArray): List<AntreanRingkas> {
             val hasil = ArrayList<AntreanRingkas>()
             for (i in 0 until antrean.length()) {
@@ -1016,6 +1021,32 @@ class MainActivity : Activity() {
     }
 
     private fun simpanJenis(keluarSaja: Boolean) {
+        if (modeStandalone()) {
+            simpanJenisLanjut(keluarSaja)
+            return
+        }
+        post("cekbaru", JSONArray()) { resp, _ ->
+            if (!resp.optBoolean("ok")) {
+                simpanJenisLanjut(keluarSaja)
+                return@post
+            }
+            val (lokalMasuk, lokalKeluar) = hitungJumlahPerTab(rows, mode)
+            if (adaKonflik(lokalMasuk, lokalKeluar,
+                    resp.optInt("masuk"), resp.optInt("keluar"))
+            ) {
+                AlertDialog.Builder(this)
+                    .setTitle("Data sheet berubah")
+                    .setMessage("Ada baris baru dari perangkat lain. Tarik data dulu supaya tidak tertimpa?")
+                    .setPositiveButton("Tarik Data") { _, _ -> tarik() }
+                    .setNegativeButton("Tetap kirim") { _, _ -> simpanJenisLanjut(keluarSaja) }
+                    .show()
+            } else {
+                simpanJenisLanjut(keluarSaja)
+            }
+        }
+    }
+
+    private fun simpanJenisLanjut(keluarSaja: Boolean) {
         val teks = koliEdit.text.toString().trim()
         val teksKeluar = keluarEdit.text.toString().trim()
         if (keluarSaja && teksKeluar.isEmpty()) {

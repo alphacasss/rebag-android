@@ -120,6 +120,13 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun konflikJumlahBaris() {
+        assertTrue(MainActivity.adaKonflik(4, 2, 5, 2))
+        assertTrue(MainActivity.adaKonflik(4, 2, 4, 3))
+        assertFalse(MainActivity.adaKonflik(4, 2, 4, 2))
+        assertFalse(MainActivity.adaKonflik(4, 2, 3, 1))
+    }
+
     @Test fun ringkasAntreanKosong() {
         assertTrue(MainActivity.ringkasAntrean(JSONArray()).isEmpty())
     }
