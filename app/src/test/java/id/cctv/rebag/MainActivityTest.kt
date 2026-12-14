@@ -120,6 +120,16 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun tarikOtomatisTidakAktifTanpaExtra() {
+        assertFalse(MainActivity.harusTarikOtomatis(null, true))
+        assertFalse(MainActivity.harusTarikOtomatis(false, true))
+    }
+
+    @Test fun tarikOtomatisHanyaSekali() {
+        assertTrue(MainActivity.harusTarikOtomatis(true, true))
+        assertFalse(MainActivity.harusTarikOtomatis(true, false))
+    }
+
     @Test fun antreanKosong() {
         assertEquals(0, MainActivity.jumlahAntrean(JSONArray()))
     }

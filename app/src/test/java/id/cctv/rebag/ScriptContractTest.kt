@@ -66,6 +66,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun notifikasiMembawaExtraTarik() {
+        val w = File(root, "app/src/main/java/id/cctv/rebag/DataBaruWorker.kt").readText()
+        assertTrue(w.contains("EXTRA_TARIK"))
+        assertTrue(w.contains("putExtra(DataBaruWorker.EXTRA_TARIK, true)") ||
+            w.contains("putExtra(EXTRA_TARIK, true)"))
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("harusTarikOtomatis("))
+        assertTrue(m.contains("removeExtra(DataBaruWorker.EXTRA_TARIK)"))
+    }
+
+    @Test
     fun retryAntrean() {
         val isi = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(isi.contains("private fun retryAntrean()"))

@@ -112,6 +112,9 @@ class MainActivity : Activity() {
             return masuk to keluar
         }
 
+        fun harusTarikOtomatis(extra: Boolean?, firstCreate: Boolean): Boolean =
+            extra == true && firstCreate
+
         fun baselineAman(lama: Int, baru: Int): Int = maxOf(lama, baru)
 
         fun simpanBaseline(context: Context, mode: String, masuk: Int, keluar: Int) {
@@ -724,6 +727,15 @@ class MainActivity : Activity() {
         if (notifAktif) DataBaruWorker.jadwalkan(this)
         else DataBaruWorker.batalkan(this)
         perbaruiIndikatorAntrean()
+        val firstCreate = savedInstanceState == null
+        if (harusTarikOtomatis(
+                intent.getBooleanExtra(DataBaruWorker.EXTRA_TARIK, false),
+                firstCreate
+            )
+        ) {
+            tarik()
+            intent.removeExtra(DataBaruWorker.EXTRA_TARIK)
+        }
     }
 
     private fun simpanDraft() {

@@ -121,9 +121,10 @@ class DataBaruWorker(
     private fun tampilkanNotifikasi() {
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARIK, true)
         }
         val pending = PendingIntent.getActivity(
-            applicationContext, 0, intent,
+            applicationContext, 1, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notifikasi = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
@@ -138,6 +139,7 @@ class DataBaruWorker(
 
     companion object {
         const val CHANNEL_ID = "data_baru"
+        const val EXTRA_TARIK = "tarik_data"
         private const val NAMA_WORK = "cek_data_baru"
 
         fun notifikasiAktifDariNilai(tersimpan: Boolean?): Boolean = tersimpan ?: true
