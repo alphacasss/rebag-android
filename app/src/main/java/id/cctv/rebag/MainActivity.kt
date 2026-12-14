@@ -797,6 +797,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
         keluarRingkasCard.addView(keluarRingkasLayout)
+        keluarRingkasCard.addView(Ui.row(this,
+            Ui.button(this, "Simpan Rekap", false) { simpanRekap() },
+            Ui.button(this, "Bagikan Rekap", false) { bagikanRekap() }
+        ))
         root.addView(keluarRingkasCard)
 
         rows = JSONArray(prefs.getString(RebagMode.rowsKey(mode), null)
@@ -1828,6 +1832,32 @@ class MainActivity : Activity() {
             return
         }
         simpanKeDownload(data.first, "text/csv", data.second)
+    }
+
+    private fun simpanRekap() {
+        val modeIni = RebagMode.key(mode)
+        val data = LaporanRekap.buatPng(rekapPerTanggal(rows, modeIni), modeIni)
+        simpanKeDownload("rekap-${hariIni().replace("-", "")}.png", "image/png", data)
+    }
+
+    private fun bagikanRekap() {
+        try {
+            val modeIni = RebagMode.key(mode)
+            val data = LaporanRekap.buatPng(rekapPerTanggal(rows, modeIni), modeIni)
+            val nama = "rekap-${hariIni().replace("-", "")}.png"
+            val file = File(cacheDir, nama)
+            file.writeBytes(data)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, "Bagikan Rekap"))
+            statusText.text = "Rekap siap dibagikan."
+        } catch (e: Exception) {
+            statusText.text = "Gagal membuat rekap: ${e.message}"
+        }
     }
 
     private fun eksporExcel() {

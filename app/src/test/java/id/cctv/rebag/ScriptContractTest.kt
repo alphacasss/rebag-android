@@ -66,6 +66,14 @@ class ScriptContractTest {
     }
 
     @Test
+    fun laporanRekapUi() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("\"Simpan Rekap\""))
+        assertTrue(m.contains("\"Bagikan Rekap\""))
+        assertTrue(m.contains("LaporanRekap.buatPng("))
+    }
+
+    @Test
     fun temaGelapUi() {
         val u = File(root, "app/src/main/java/id/cctv/rebag/Ui.kt").readText()
         assertTrue(u.contains("fun terapkanTema(gelap: Boolean)"))
