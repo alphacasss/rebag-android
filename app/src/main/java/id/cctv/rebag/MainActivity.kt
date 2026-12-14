@@ -74,6 +74,7 @@ class MainActivity : Activity() {
     private lateinit var daftarKeluarCard: LinearLayout
     private lateinit var keluarRingkasLayout: LinearLayout
     private lateinit var keluarRingkasCard: LinearLayout
+    private val reqImpor = 880
 
     companion object {
         private const val URL_WEB_APP =
@@ -687,7 +688,8 @@ class MainActivity : Activity() {
         ))
         clearData.addView(Ui.row(this,
             Ui.button(this, "Simpan Excel", false) { simpanExcelKeDownload() },
-            Ui.button(this, "Simpan CSV", false) { simpanCsvKeDownload() }
+            Ui.button(this, "Simpan CSV", false) { simpanCsvKeDownload() },
+            Ui.button(this, "Impor File", false) { pilihFileImpor() }
         ))
         clearData.addView(Ui.hint(this, "Simpan menulis file langsung ke folder Downloads."))
         root.addView(clearData)
@@ -1569,6 +1571,50 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun pilihFileImpor() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, reqImpor)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != reqImpor || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            val nama = uri.lastPathSegment.orEmpty()
+            val isi = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
+            val hasil = if (nama.endsWith(".xlsx", true))
+                DataImporter.xlsx(isi)
+            else
+                DataImporter.HasilImpor(
+                    DataImporter.csv(String(isi, Charsets.UTF_8), RebagMode.key(mode)),
+                    JSONArray()
+                )
+            AlertDialog.Builder(this)
+                .setTitle("Impor data")
+                .setMessage("Timpa data lokal dengan ${hasil.sphp.length()} baris SPHP " +
+                    "dan ${hasil.banpang.length()} baris Banpang?")
+                .setPositiveButton("Impor") { _, _ ->
+                    prefs.edit()
+                        .putString(RebagMode.rowsKey(RebagMode.SPHP), hasil.sphp.toString())
+                        .putString(RebagMode.rowsKey(RebagMode.BANPANG), hasil.banpang.toString())
+                        .apply()
+                    rows = JSONArray(prefs.getString(RebagMode.rowsKey(mode), "[]"))
+                    refresh()
+                    hitung()
+                    perbaruiBaseline()
+                    statusText.text = "Data berhasil diimpor."
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        } catch (e: Exception) {
+            statusText.text = "Gagal membaca file: ${e.message}"
+        }
     }
 
     private fun dataExcel(): Pair<String, ByteArray> {

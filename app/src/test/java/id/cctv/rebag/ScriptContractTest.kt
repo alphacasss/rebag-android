@@ -66,6 +66,15 @@ class ScriptContractTest {
     }
 
     @Test
+    fun tombolImporFile() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("\"Impor File\""))
+        assertTrue(m.contains("Intent.ACTION_OPEN_DOCUMENT"))
+        assertTrue(m.contains("DataImporter.xlsx("))
+        assertTrue(m.contains("DataImporter.csv("))
+    }
+
+    @Test
     fun tombolSimpanKeMemori() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("\"Simpan Excel\""))
