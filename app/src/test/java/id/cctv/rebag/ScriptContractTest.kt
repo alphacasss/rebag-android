@@ -66,6 +66,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun temaGelapUi() {
+        val u = File(root, "app/src/main/java/id/cctv/rebag/Ui.kt").readText()
+        assertTrue(u.contains("fun terapkanTema(gelap: Boolean)"))
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("Ui.terapkanTema(gelap)"))
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue(s.contains("Mode gelap"))
+        assertTrue(s.contains("recreate()"))
+    }
+
+    @Test
     fun kelolaAntreanUi() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("\"BELUM TERKIRIM\""))

@@ -21,17 +21,31 @@ fun dp(ctx: Context, value: Float): Int =
     ).toInt()
 
 object Ui {
-    const val PRIMARY = 0xFF1F3A5F.toInt()
-    const val ACCENT = 0xFF059669.toInt()
-    const val ACCENT_DARK = 0xFF047857.toInt()
-    const val ACCENT_LIGHT = 0xFFE8F7F1.toInt()
-    const val BG = 0xFFF5F7FB.toInt()
-    const val SURFACE = 0xFFFFFFFF.toInt()
-    const val TEXT = 0xFF0F172A.toInt()
-    const val MUTED = 0xFF64748B.toInt()
-    const val LINE = 0xFFE2E8F0.toInt()
-    const val DANGER = 0xFFDC2626.toInt()
-    const val DANGER_LIGHT = 0xFFFEF2F2.toInt()
+    var PRIMARY = 0xFF1F3A5F.toInt()
+    var ACCENT = 0xFF059669.toInt()
+    var ACCENT_DARK = 0xFF047857.toInt()
+    var ACCENT_LIGHT = 0xFFE8F7F1.toInt()
+    var BG = 0xFFF5F7FB.toInt()
+    var SURFACE = 0xFFFFFFFF.toInt()
+    var TEXT = 0xFF0F172A.toInt()
+    var MUTED = 0xFF64748B.toInt()
+    var LINE = 0xFFE2E8F0.toInt()
+    var DANGER = 0xFFDC2626.toInt()
+    var DANGER_LIGHT = 0xFFFEF2F2.toInt()
+
+    fun terapkanTema(gelap: Boolean) {
+        PRIMARY = if (gelap) 0xFF93C5FD.toInt() else 0xFF1F3A5F.toInt()
+        ACCENT = if (gelap) 0xFF34D399.toInt() else 0xFF059669.toInt()
+        ACCENT_DARK = if (gelap) 0xFF6EE7B7.toInt() else 0xFF047857.toInt()
+        ACCENT_LIGHT = if (gelap) 0xFF064E3B.toInt() else 0xFFE8F7F1.toInt()
+        BG = if (gelap) 0xFF0F172A.toInt() else 0xFFF5F7FB.toInt()
+        SURFACE = if (gelap) 0xFF1E293B.toInt() else 0xFFFFFFFF.toInt()
+        TEXT = if (gelap) 0xFFE2E8F0.toInt() else 0xFF0F172A.toInt()
+        MUTED = if (gelap) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+        LINE = if (gelap) 0xFF334155.toInt() else 0xFFE2E8F0.toInt()
+        DANGER = if (gelap) 0xFFF87171.toInt() else 0xFFDC2626.toInt()
+        DANGER_LIGHT = if (gelap) 0xFF7F1D1D.toInt() else 0xFFFEF2F2.toInt()
+    }
 
     fun rounded(color: Int, radius: Float = 14f, stroke: Int? = null): GradientDrawable =
         GradientDrawable().apply {

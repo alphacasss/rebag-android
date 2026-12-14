@@ -30,6 +30,7 @@ class SettingsActivity : Activity() {
     private lateinit var autoCheck: CheckBox
     private lateinit var notifAktif: CheckBox
     private lateinit var standaloneCheck: CheckBox
+    private lateinit var temaGelapCheck: CheckBox
     private lateinit var intervalSpn: Spinner
     private lateinit var etSheetBaru: EditText
     private lateinit var sheetSpn: Spinner
@@ -46,6 +47,10 @@ class SettingsActivity : Activity() {
     private val reqLogin = 991
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val gelap = getSharedPreferences("rebag", Context.MODE_PRIVATE)
+            .getBoolean("tema_gelap", false)
+        Ui.terapkanTema(gelap)
+        setTheme(android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         title = "Pengaturan"
         sheetsManager = SheetsManager(this)
@@ -160,6 +165,13 @@ class SettingsActivity : Activity() {
         cardNotif.addView(standaloneCheck)
         cardNotif.addView(Ui.hint(this,
             "Mode standalone memakai data lokal saja: tanpa Tarik Data, kirim ke sheet, notifikasi, dan cek update."))
+        temaGelapCheck = CheckBox(this).apply {
+            text = "Mode gelap"
+            textSize = 13f
+            isChecked = prefs.getBoolean("tema_gelap", false)
+            setPadding(0, dp(this@SettingsActivity, 8f), 0, 0)
+        }
+        cardNotif.addView(temaGelapCheck)
         root.addView(cardNotif)
 
         // --- MANAJEMEN SHEET ---
@@ -281,6 +293,7 @@ class SettingsActivity : Activity() {
             if (mode == RebagMode.BANPANG) tabBanpangEdit.setText(tabBaru)
             else tabSphpEdit.setText(tabBaru)
         }
+        val temaLama = prefs.getBoolean("tema_gelap", false)
         val lamaAktif = prefs.getBoolean("notif_aktif", true)
         val lamaInterval = prefs.getInt("notif_interval", 15)
         val baruAktif = notifAktif.isChecked
@@ -296,6 +309,7 @@ class SettingsActivity : Activity() {
             .putBoolean("autoUpdate", autoCheck.isChecked)
             .putBoolean("notif_aktif", baruAktif)
             .putBoolean("standalone", standaloneCheck.isChecked)
+            .putBoolean("tema_gelap", temaGelapCheck.isChecked)
             .putInt("notif_interval", baruInterval)
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
             .putString(RebagMode.sidKey(RebagMode.SPHP),
@@ -319,6 +333,10 @@ class SettingsActivity : Activity() {
                     arrayOf(Manifest.permission.POST_NOTIFICATIONS), 771
                 )
             }
+        }
+        if (temaLama != temaGelapCheck.isChecked) {
+            recreate()
+            return
         }
         Toast.makeText(this, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
     }

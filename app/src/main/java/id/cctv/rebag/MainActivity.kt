@@ -502,6 +502,10 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val gelap = getSharedPreferences("rebag", Context.MODE_PRIVATE)
+            .getBoolean("tema_gelap", false)
+        Ui.terapkanTema(gelap)
+        setTheme(android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         title = "Rebag Harian"
         mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
