@@ -66,6 +66,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun sinkronWorkerOtomatis() {
+        val w = File(root, "app/src/main/java/id/cctv/rebag/SinkronWorker.kt")
+        assertTrue("Worker tidak ada", w.exists())
+        val isi = w.readText()
+        assertTrue(isi.contains("NetworkType.CONNECTED"))
+        assertTrue(isi.contains("cancelUniqueWork").not())
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("SinkronWorker.jadwalkan(this)"))
+    }
+
+    @Test
     fun backupSebelumHapusSemua() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         val awal = m.indexOf("private fun hapusSemua()")

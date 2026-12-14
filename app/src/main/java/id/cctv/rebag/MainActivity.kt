@@ -337,6 +337,8 @@ class MainActivity : Activity() {
 
         fun jumlahAntrean(antrean: JSONArray): Int = antrean.length()
 
+        fun adaAntrean(antrean: JSONArray): Boolean = antrean.length() > 0
+
         fun tambahAntrean(antrean: JSONArray, item: JSONObject): JSONArray {
             val hasil = JSONArray()
             val id = item.optString("id")
@@ -1564,6 +1566,7 @@ class MainActivity : Activity() {
                         simpanAntreanMode(requestMode, tambahAntrean(lama, item))
                         statusText.text = "$pesan — " +
                             "${jumlahAntrean(antreanMode(requestMode))} operasi menunggu Retry."
+                        SinkronWorker.jadwalkan(this)
                     } else {
                         statusText.text = pesan
                     }

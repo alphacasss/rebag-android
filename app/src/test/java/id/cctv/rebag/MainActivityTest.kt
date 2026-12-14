@@ -120,6 +120,12 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun adaAntreanKosongDanIsi() {
+        assertFalse(MainActivity.adaAntrean(JSONArray()))
+        assertTrue(MainActivity.adaAntrean(
+            JSONArray().put(JSONObject().put("id", "x"))))
+    }
+
     @Test fun standaloneDefaultNonaktif() {
         assertFalse(MainActivity.standaloneAktif(null))
         assertFalse(MainActivity.standaloneAktif(false))
