@@ -66,6 +66,16 @@ class ScriptContractTest {
     }
 
     @Test
+    fun backupSebelumHapusSemua() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        val awal = m.indexOf("private fun hapusSemua()")
+        val backup = m.indexOf("simpanKeDownload(", awal)
+        val hapus = m.indexOf("rows = JSONArray()", awal)
+        assertTrue("Backup tidak ditemukan di hapusSemua", backup > awal)
+        assertTrue("Backup harus sebelum rows dikosongkan", backup < hapus)
+    }
+
+    @Test
     fun tombolImporFile() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("\"Impor File\""))

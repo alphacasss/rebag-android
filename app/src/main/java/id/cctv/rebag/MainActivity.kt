@@ -1635,7 +1635,7 @@ class MainActivity : Activity() {
         return nama to csvBaris(rows).toByteArray(Charsets.UTF_8)
     }
 
-    private fun simpanKeDownload(nama: String, mime: String, isi: ByteArray) {
+    private fun simpanKeDownload(nama: String, mime: String, isi: ByteArray): Boolean {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val nilai = ContentValues().apply {
@@ -1656,14 +1656,17 @@ class MainActivity : Activity() {
                     throw e
                 }
                 statusText.text = "Tersimpan di Downloads: $nama"
+                return true
             } else {
                 val folder = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: cacheDir
                 val file = File(folder, nama)
                 file.writeBytes(isi)
                 statusText.text = "Tersimpan: ${file.absolutePath}"
+                return true
             }
         } catch (e: Exception) {
             statusText.text = "Gagal menyimpan: ${e.message}"
+            return false
         }
     }
 
@@ -1725,6 +1728,14 @@ class MainActivity : Activity() {
             .setTitle("Hapus Semua Data")
             .setMessage("Yakin ingin menghapus semua baris data yang tersimpan di Google Sheet dan penyimpanan lokal?\n\nIni bukan tindakan yang dapat dibatalkan.")
             .setPositiveButton("Hapus Semua") { _, _ ->
+                val backup = dataExcel()
+                if (!simpanKeDownload(backup.first,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        backup.second)
+                ) {
+                    statusText.text = "Backup gagal. Hapus dibatalkan."
+                    return@setPositiveButton
+                }
                 // Salin baris untuk dikirim ke sheet sebelum lokal dihapus
                 val semua = JSONArray(rows.toString())
                 rows = JSONArray()
@@ -1732,7 +1743,7 @@ class MainActivity : Activity() {
                 refresh()
                 hitung()
                 perbaruiBaseline()
-                statusText.text = "Data lokal dihapus. Menghapus dari sheet..."
+                statusText.text = "Backup tersimpan. Data lokal dihapus. Menghapus dari sheet..."
                 val (bagianMasuk, bagianKeluar) =
                     pisahBarisPerTab(semua, mode, tabPemasukanAktif())
                 post("clear", bagianMasuk) { resp, _ ->
