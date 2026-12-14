@@ -66,6 +66,13 @@ class ScriptContractTest {
     }
 
     @Test
+    fun notifikasiTarikSaatAktivitasSudahDibuka() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("override fun onNewIntent("))
+        assertTrue(m.contains("removeExtra(DataBaruWorker.EXTRA_TARIK)"))
+    }
+
+    @Test
     fun notifikasiMembawaExtraTarik() {
         val w = File(root, "app/src/main/java/id/cctv/rebag/DataBaruWorker.kt").readText()
         assertTrue(w.contains("EXTRA_TARIK"))

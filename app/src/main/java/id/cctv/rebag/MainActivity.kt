@@ -738,6 +738,15 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        val diterima = intent ?: return
+        if (diterima.getBooleanExtra(DataBaruWorker.EXTRA_TARIK, false)) {
+            tarik()
+            diterima.removeExtra(DataBaruWorker.EXTRA_TARIK)
+        }
+    }
+
     private fun simpanDraft() {
         val d = JSONObject()
             .put("koli", koliEdit.text.toString())
