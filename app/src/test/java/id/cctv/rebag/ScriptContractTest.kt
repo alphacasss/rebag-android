@@ -66,6 +66,15 @@ class ScriptContractTest {
     }
 
     @Test
+    fun tombolSimpanKeMemori() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("\"Simpan Excel\""))
+        assertTrue(m.contains("\"Simpan CSV\""))
+        assertTrue(m.contains("private fun simpanKeDownload("))
+        assertTrue(m.contains("MediaStore.Downloads.EXTERNAL_CONTENT_URI"))
+    }
+
+    @Test
     fun standaloneMemotongJaringan() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("standaloneAktif("))

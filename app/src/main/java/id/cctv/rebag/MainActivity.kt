@@ -3,12 +3,15 @@ package id.cctv.rebag
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -682,6 +685,11 @@ class MainActivity : Activity() {
         clearData.addView(Ui.row(this,
             Ui.button(this, "Ekspor Excel", false) { eksporExcel() }
         ))
+        clearData.addView(Ui.row(this,
+            Ui.button(this, "Simpan Excel", false) { simpanExcelKeDownload() },
+            Ui.button(this, "Simpan CSV", false) { simpanCsvKeDownload() }
+        ))
+        clearData.addView(Ui.hint(this, "Simpan menulis file langsung ke folder Downloads."))
         root.addView(clearData)
 
         // Daftar rebag harian
@@ -1563,17 +1571,74 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun dataExcel(): Pair<String, ByteArray> {
+        val teksSphp = if (mode == RebagMode.SPHP) rows.toString()
+        else prefs.getString(RebagMode.rowsKey(RebagMode.SPHP), null) ?: "[]"
+        val teksBanpang = if (mode == RebagMode.BANPANG) rows.toString()
+        else prefs.getString(RebagMode.rowsKey(RebagMode.BANPANG), null) ?: "[]"
+        val isi = ExcelExporter.buatXlsx(
+            JSONArray(teksSphp), JSONArray(teksBanpang),
+            RebagMode.pengali(RebagMode.SPHP), RebagMode.pengali(RebagMode.BANPANG)
+        )
+        return "rebag-${hariIni().replace("-", "")}.xlsx" to isi
+    }
+
+    private fun dataCsv(): Pair<String, ByteArray>? {
+        if (rows.length() == 0) return null
+        val nama = "rebag-${RebagMode.key(mode)}-${hariIni().replace("-", "")}.csv"
+        return nama to csvBaris(rows).toByteArray(Charsets.UTF_8)
+    }
+
+    private fun simpanKeDownload(nama: String, mime: String, isi: ByteArray) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val nilai = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, nama)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, nilai
+                ) ?: throw Exception("Gagal membuka Downloads")
+                try {
+                    contentResolver.openOutputStream(uri)?.use { it.write(isi) }
+                    nilai.clear()
+                    nilai.put(MediaStore.Downloads.IS_PENDING, 0)
+                    contentResolver.update(uri, nilai, null, null)
+                } catch (e: Exception) {
+                    contentResolver.delete(uri, null, null)
+                    throw e
+                }
+                statusText.text = "Tersimpan di Downloads: $nama"
+            } else {
+                val folder = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: cacheDir
+                val file = File(folder, nama)
+                file.writeBytes(isi)
+                statusText.text = "Tersimpan: ${file.absolutePath}"
+            }
+        } catch (e: Exception) {
+            statusText.text = "Gagal menyimpan: ${e.message}"
+        }
+    }
+
+    private fun simpanExcelKeDownload() {
+        val (nama, isi) = dataExcel()
+        simpanKeDownload(nama,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", isi)
+    }
+
+    private fun simpanCsvKeDownload() {
+        val data = dataCsv() ?: run {
+            statusText.text = "Belum ada data untuk disimpan."
+            return
+        }
+        simpanKeDownload(data.first, "text/csv", data.second)
+    }
+
     private fun eksporExcel() {
         try {
-            val teksSphp = if (mode == RebagMode.SPHP) rows.toString()
-            else prefs.getString(RebagMode.rowsKey(RebagMode.SPHP), null) ?: "[]"
-            val teksBanpang = if (mode == RebagMode.BANPANG) rows.toString()
-            else prefs.getString(RebagMode.rowsKey(RebagMode.BANPANG), null) ?: "[]"
-            val data = ExcelExporter.buatXlsx(
-                JSONArray(teksSphp), JSONArray(teksBanpang),
-                RebagMode.pengali(RebagMode.SPHP), RebagMode.pengali(RebagMode.BANPANG)
-            )
-            val file = File(cacheDir, "rebag-${hariIni().replace("-", "")}.xlsx")
+            val (nama, data) = dataExcel()
+            val file = File(cacheDir, nama)
             file.writeBytes(data)
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1589,14 +1654,13 @@ class MainActivity : Activity() {
     }
 
     private fun eksporCsv() {
-        if (rows.length() == 0) {
+        val data = dataCsv() ?: run {
             statusText.text = "Belum ada data untuk diekspor."
             return
         }
         try {
-            val nama = "rebag-${RebagMode.key(mode)}-${hariIni().replace("-", "")}.csv"
-            val file = File(cacheDir, nama)
-            file.writeText(csvBaris(rows))
+            val file = File(cacheDir, data.first)
+            file.writeBytes(data.second)
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
