@@ -66,6 +66,13 @@ class ScriptContractTest {
     }
 
     @Test
+    fun pencarianDataDiAplikasi() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("Cari tanggal / lokasi / keterangan"))
+        assertTrue(m.contains("filterRows(rows,"))
+    }
+
+    @Test
     fun sinkronWorkerOtomatis() {
         val w = File(root, "app/src/main/java/id/cctv/rebag/SinkronWorker.kt")
         assertTrue("Worker tidak ada", w.exists())

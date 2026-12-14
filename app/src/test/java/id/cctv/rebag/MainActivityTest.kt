@@ -120,6 +120,21 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun filterRowsMencariTeksBeberapaKolom() {
+        val rows = JSONArray().apply {
+            put(JSONArray().put("1").put("09-12-2026").put("0").put("0").put("1")
+                .put("0").put("A01.1.1").put("0").put("beras merah"))
+            put(JSONArray().put("2").put("10-12-2026").put("0").put("0").put("2")
+                .put("0").put("B02.1.1").put("0").put("beras putih"))
+        }
+        assertEquals(1, MainActivity.filterRows(rows, "A01").length())
+        assertEquals(1, MainActivity.filterRows(rows, "merah").length())
+        assertEquals(2, MainActivity.filterRows(rows, "beras").length())
+        assertEquals(1, MainActivity.filterRows(rows, "beras putih").length())
+        assertEquals(0, MainActivity.filterRows(rows, "tidak ada").length())
+        assertEquals(2, MainActivity.filterRows(rows, "").length())
+    }
+
     @Test fun adaAntreanKosongDanIsi() {
         assertFalse(MainActivity.adaAntrean(JSONArray()))
         assertTrue(MainActivity.adaAntrean(

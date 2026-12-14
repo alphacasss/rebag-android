@@ -69,6 +69,7 @@ class MainActivity : Activity() {
     private lateinit var kuantumText: TextView
     private lateinit var kuantumTotalText: TextView
     private lateinit var lokasiSpinner: Spinner
+    private lateinit var cariEdit: EditText
     private lateinit var daftarLayout: LinearLayout
     private lateinit var daftarKeluarLayout: LinearLayout
     private lateinit var daftarKeluarCard: LinearLayout
@@ -338,6 +339,20 @@ class MainActivity : Activity() {
         fun jumlahAntrean(antrean: JSONArray): Int = antrean.length()
 
         fun adaAntrean(antrean: JSONArray): Boolean = antrean.length() > 0
+
+        fun filterRows(rows: JSONArray, query: String): JSONArray {
+            val kata = query.trim().lowercase(Locale.US)
+                .split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (kata.isEmpty()) return rows
+            val hasil = JSONArray()
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                val teks = listOf(b.optString(0), b.optString(1), b.optString(6), b.optString(8))
+                    .joinToString(" ").lowercase(Locale.US)
+                if (kata.all { teks.contains(it) }) hasil.put(b)
+            }
+            return hasil
+        }
 
         fun tambahAntrean(antrean: JSONArray, item: JSONObject): JSONArray {
             val hasil = JSONArray()
@@ -700,6 +715,17 @@ class MainActivity : Activity() {
         val daftar = Ui.card(this)
         daftar.addView(Ui.title(this, "DATA REBAG HARIAN"))
         daftar.addView(Ui.hint(this, "Ketuk baris untuk edit • tombol Hapus menghapus data"))
+        cariEdit = EditText(this).apply {
+            hint = "Cari tanggal / lokasi / keterangan"
+            setSingleLine(true)
+            textSize = 13f
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(s: Editable?) { refresh() }
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            })
+        }
+        daftar.addView(cariEdit)
         daftarLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         daftar.addView(daftarLayout)
         root.addView(daftar)
@@ -1130,10 +1156,19 @@ class MainActivity : Activity() {
             val netto = masuk - keluar
             koli += netto
             nilai.add(netto)
+        }
+        val query = if (::cariEdit.isInitialized) cariEdit.text.toString() else ""
+        val tampil = filterRows(rows, query)
+        for (i in 0 until tampil.length()) {
+            val mentah = tampil.optJSONArray(i) ?: continue
+            val b = normalisasiBaris(mentah)
+            val keluar = angka(b.optString(7))
+            val asli = (0 until rows.length())
+                .firstOrNull { rows.optJSONArray(it) === mentah } ?: i
             if (mode == RebagMode.SPHP && keluar > 0)
-                daftarKeluarLayout.addView(barisView(b, i))
+                daftarKeluarLayout.addView(barisView(b, asli))
             else
-                daftarLayout.addView(barisView(b, i))
+                daftarLayout.addView(barisView(b, asli))
         }
         hasil = if (rows.length() > 0)
             angka(rows.optJSONArray(rows.length() - 1)?.optString(2)) else 0.0
