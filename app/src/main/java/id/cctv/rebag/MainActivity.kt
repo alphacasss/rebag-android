@@ -117,6 +117,25 @@ class MainActivity : Activity() {
             return masuk to keluar
         }
 
+        data class AntreanRingkas(
+            val tanggal: String, val aksi: String, val jumlah: Int
+        )
+
+        fun ringkasAntrean(antrean: JSONArray): List<AntreanRingkas> {
+            val hasil = ArrayList<AntreanRingkas>()
+            for (i in 0 until antrean.length()) {
+                val item = antrean.optJSONObject(i) ?: continue
+                hasil.add(AntreanRingkas(
+                    item.optString("waktu"),
+                    item.optString("action"),
+                    (item.optJSONArray("rows") ?: JSONArray()).length()
+                ))
+            }
+            return hasil
+        }
+
+        fun hapusSemuaAntrean(antrean: JSONArray): JSONArray = JSONArray()
+
         fun kunciImpor(mode: String, xlsx: Boolean): List<String> =
             if (xlsx) listOf(
                 RebagMode.rowsKey(RebagMode.SPHP),

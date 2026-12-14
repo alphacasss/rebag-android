@@ -120,6 +120,26 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun ringkasAntreanKosong() {
+        assertTrue(MainActivity.ringkasAntrean(JSONArray()).isEmpty())
+    }
+
+    @Test fun ringkasAntreanItemMentah() {
+        val a = JSONArray().put(JSONObject()
+            .put("action", "tambah").put("waktu", "09-12-2026")
+            .put("rows", JSONArray().put("1").put("2")))
+        val hasil = MainActivity.ringkasAntrean(a)
+        assertEquals(1, hasil.size)
+        assertEquals("tambah", hasil[0].aksi)
+        assertEquals("09-12-2026", hasil[0].tanggal)
+        assertEquals(2, hasil[0].jumlah)
+    }
+
+    @Test fun hapusSemuaAntrean() {
+        val a = JSONArray().put(JSONObject().put("id", "x"))
+        assertEquals(0, MainActivity.hapusSemuaAntrean(a).length())
+    }
+
     @Test fun kunciImporCsvHanyaModeAktif() {
         assertEquals(listOf("rows_banpang"),
             MainActivity.kunciImpor("banpang", false))
