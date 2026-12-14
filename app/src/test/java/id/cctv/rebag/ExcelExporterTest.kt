@@ -41,6 +41,14 @@ class ExcelExporterTest {
         assertTrue(s2.contains("REKAP PENGELUARAN PER TANGGAL"))
     }
 
+    @Test fun xlsxPunyaSheetBanpang() {
+        val bp = JSONArray().put(JSONArray().put("1").put("09-12-2026")
+            .put("7").put("70").put("7").put("70").put("B01.1.1").put("0").put(""))
+        val isi = isiXlsx(ExcelExporter.buatXlsx(JSONArray(), bp, 5, 10))
+        assertTrue(isi.getValue("xl/workbook.xml").contains("REBAG HARIAN"))
+        assertTrue(isi.getValue("xl/worksheets/sheet3.xml").contains("B01.1.1"))
+    }
+
     @Test fun xlsxAngkaSesuaiData() {
         val sphp = JSONArray().apply {
             put(JSONArray().put("1").put("09-12-2026").put("10").put("50")

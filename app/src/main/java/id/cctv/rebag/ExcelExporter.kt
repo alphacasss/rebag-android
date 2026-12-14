@@ -90,6 +90,7 @@ object ExcelExporter {
 
         val masukSheet = lembarMasuk(masuk, sphp, keluar, pengaliSphp)
         val keluarSheet = lembarKeluar(keluar, banpang, pengaliSphp, pengaliBanpang)
+        val banpangSheet = lembarBanpang(banpang, pengaliBanpang)
 
         val hasil = ByteArrayOutputStream()
         ZipOutputStream(hasil).use { zip ->
@@ -100,6 +101,7 @@ object ExcelExporter {
             tulis(zip, "xl/styles.xml", styles())
             tulis(zip, "xl/worksheets/sheet1.xml", masukSheet.xml())
             tulis(zip, "xl/worksheets/sheet2.xml", keluarSheet.xml())
+            tulis(zip, "xl/worksheets/sheet3.xml", banpangSheet.xml())
             tulis(zip, "docProps/core.xml", core())
             tulis(zip, "docProps/app.xml", app())
         }
@@ -276,6 +278,68 @@ object ExcelExporter {
         return l
     }
 
+    private fun lembarBanpang(rows: JSONArray, pengali: Int): Lembar {
+        val l = Lembar()
+        val saldo = if (rows.length() > 0)
+            MainActivity.angka(rows.optJSONArray(rows.length() - 1)?.optString(2)) else 0.0
+        val totalMasuk = (0 until rows.length()).sumOf { i ->
+            MainActivity.angka(rows.optJSONArray(i)?.optString(4))
+        }
+        l.teks(1, 1, "REKAP HASIL REBAG HARIAN", 1)
+        l.merge("A1:I1")
+        l.teks(2, 1,
+            "Total Hasil Rebag: ${MainActivity.rapih(saldo)} KOLI | " +
+                "Total Kuantum: ${MainActivity.rapih(saldo * pengali)} KG", 1)
+        l.merge("A2:I2")
+        listOf("No", "Tanggal", "Total Hasil Rebag", "Kuantum", "Koli Masuk",
+            "Kuantum Masuk", "Lokasi Tumpukan", "Beras Keluar", "Keterangan")
+            .forEachIndexed { i, s -> l.teks(4, i + 1, s, 1) }
+        if (rows.length() == 0) {
+            l.teks(5, 1, "Belum ada data.")
+        } else {
+            for (i in 0 until rows.length()) {
+                val b = rows.optJSONArray(i) ?: continue
+                val r = 5 + i
+                l.angka(r, 1, MainActivity.angka(b.optString(0)))
+                l.teks(r, 2, b.optString(1))
+                l.angka(r, 3, MainActivity.angka(b.optString(2)))
+                l.angka(r, 4, MainActivity.angka(b.optString(3)))
+                l.angka(r, 5, MainActivity.angka(b.optString(4)))
+                l.angka(r, 6, MainActivity.angka(b.optString(5)))
+                l.teks(r, 7, b.optString(6))
+                l.angka(r, 8, MainActivity.angka(b.optString(7)))
+                l.teks(r, 9, b.optString(8))
+            }
+        }
+        ringkasan(104, l, "RINGKASAN (otomatis)", listOf(
+            "Jumlah Baris" to rows.length().toDouble(),
+            "Total Hasil Rebag (Koli)" to saldo,
+            "Total Kuantum Hasil Rebag (KG)" to saldo * pengali,
+            "Total Koli per Hari" to totalMasuk,
+            "Total Kuantum per Hari (KG)" to totalMasuk * pengali
+        ))
+        l.teks(1, 11, "   REKAP HASIL REBAG PER TANGGAL", 1)
+        l.merge("K1:N1")
+        listOf("Tanggal", "Koli Masuk", "Keluar", "Kuantum")
+            .forEachIndexed { i, s -> l.teks(2, 11 + i, s, 1) }
+        val rekap = MainActivity.rekapPerTanggal(rows, RebagMode.BANPANG)
+        if (rekap.isEmpty()) {
+            l.teks(3, 11, "Belum ada data.")
+        } else {
+            rekap.take(18).forEachIndexed { i, r ->
+                val baris = 3 + i
+                l.teks(baris, 11, r.tanggal, if (i % 2 == 0) 0 else 2)
+                l.angka(baris, 12, r.masuk, if (i % 2 == 0) 3 else 4)
+                l.angka(baris, 13, r.keluar, if (i % 2 == 0) 3 else 4)
+                l.angka(baris, 14, r.kuantum, if (i % 2 == 0) 3 else 4)
+            }
+        }
+        listOf(1 to 12, 2 to 16, 3 to 24, 4 to 14, 5 to 16, 6 to 16, 7 to 22,
+            8 to 16, 9 to 24, 11 to 16, 12 to 14, 13 to 12, 14 to 14)
+            .forEach { (k, w) -> l.lebarKolom(k, w) }
+        return l
+    }
+
     private fun ringkasan(
         awal: Int, l: Lembar, judul: String, isi: List<Pair<String, Double>>
     ) {
@@ -322,6 +386,7 @@ object ExcelExporter {
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
 <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
@@ -336,14 +401,15 @@ object ExcelExporter {
 
     private fun workbook() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="REBAG SPHP" sheetId="1" r:id="rId1"/><sheet name="PENGELUARAN" sheetId="2" r:id="rId2"/></sheets>
+<sheets><sheet name="REBAG SPHP" sheetId="1" r:id="rId1"/><sheet name="PENGELUARAN" sheetId="2" r:id="rId2"/><sheet name="REBAG HARIAN" sheetId="3" r:id="rId3"/></sheets>
 </workbook>"""
 
     private fun relsWorkbook() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
 <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
+<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>"""
 
     private fun styles() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
