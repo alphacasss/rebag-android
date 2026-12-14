@@ -120,6 +120,12 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun standaloneDefaultNonaktif() {
+        assertFalse(MainActivity.standaloneAktif(null))
+        assertFalse(MainActivity.standaloneAktif(false))
+        assertTrue(MainActivity.standaloneAktif(true))
+    }
+
     @Test fun tarikOtomatisTidakAktifTanpaExtra() {
         assertFalse(MainActivity.harusTarikOtomatis(null, true))
         assertFalse(MainActivity.harusTarikOtomatis(false, true))

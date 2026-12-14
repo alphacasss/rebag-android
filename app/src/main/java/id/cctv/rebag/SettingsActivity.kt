@@ -28,6 +28,7 @@ class SettingsActivity : Activity() {
     private lateinit var updateEdit: EditText
     private lateinit var autoCheck: CheckBox
     private lateinit var notifAktif: CheckBox
+    private lateinit var standaloneCheck: CheckBox
     private lateinit var intervalSpn: Spinner
     private lateinit var etSheetBaru: EditText
     private lateinit var sheetSpn: Spinner
@@ -138,6 +139,15 @@ class SettingsActivity : Activity() {
         intervalSpn.setSelection(if (intervalTersimpan == 30) 1
             else if (intervalTersimpan == 60) 2 else 0)
         cardNotif.addView(intervalSpn)
+        standaloneCheck = CheckBox(this).apply {
+            text = "Mode standalone (tanpa Apps Script)"
+            textSize = 13f
+            isChecked = prefs.getBoolean("standalone", false)
+            setPadding(0, dp(this@SettingsActivity, 8f), 0, 0)
+        }
+        cardNotif.addView(standaloneCheck)
+        cardNotif.addView(Ui.hint(this,
+            "Mode standalone memakai data lokal saja: tanpa Tarik Data, kirim ke sheet, notifikasi, dan cek update."))
         root.addView(cardNotif)
 
         // --- MANAJEMEN SHEET ---
@@ -272,6 +282,7 @@ class SettingsActivity : Activity() {
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
             .putBoolean("notif_aktif", baruAktif)
+            .putBoolean("standalone", standaloneCheck.isChecked)
             .putInt("notif_interval", baruInterval)
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
             .putString(RebagMode.sidKey(RebagMode.SPHP),

@@ -66,6 +66,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun standaloneMemotongJaringan() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("standaloneAktif("))
+        assertTrue(m.contains("Mode standalone"))
+        val w = File(root, "app/src/main/java/id/cctv/rebag/DataBaruWorker.kt").readText()
+        assertTrue(w.contains("standalone"))
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue(s.contains("standalone"))
+    }
+
+    @Test
     fun tombolEksporExcel() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("\"Ekspor Excel\""))

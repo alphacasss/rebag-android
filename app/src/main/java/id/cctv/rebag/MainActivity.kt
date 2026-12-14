@@ -112,6 +112,8 @@ class MainActivity : Activity() {
             return masuk to keluar
         }
 
+        fun standaloneAktif(tersimpan: Boolean?): Boolean = tersimpan == true
+
         fun harusTarikOtomatis(extra: Boolean?, firstCreate: Boolean): Boolean =
             extra == true && firstCreate
 
@@ -714,11 +716,12 @@ class MainActivity : Activity() {
         hitung()
         updateModeUi()
 
-        if (prefs.getBoolean("autoUpdate", true)) {
+        val lokalSaja = modeStandalone()
+        if (!lokalSaja && prefs.getBoolean("autoUpdate", true)) {
             UpdateManager(this).cek(false)
         }
 
-        val notifAktif = DataBaruWorker.notifikasiAktif(prefs)
+        val notifAktif = !lokalSaja && DataBaruWorker.notifikasiAktif(prefs)
         if (notifAktif && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -731,7 +734,7 @@ class MainActivity : Activity() {
         else DataBaruWorker.batalkan(this)
         perbaruiIndikatorAntrean()
         val firstCreate = savedInstanceState == null
-        if (harusTarikOtomatis(
+        if (!lokalSaja && harusTarikOtomatis(
                 intent.getBooleanExtra(DataBaruWorker.EXTRA_TARIK, false),
                 firstCreate
             )
@@ -1004,6 +1007,12 @@ class MainActivity : Activity() {
     }
 
     private fun tarik() {
+        if (modeStandalone()) {
+            statusText.text = "Mode standalone: data diambil dari penyimpanan lokal."
+            refresh()
+            hitung()
+            return
+        }
         post("baca", JSONArray()) { resp, reqMode ->
             if (!resp.optBoolean("ok")) {
                 if (mode == reqMode) statusText.text = pesanGagal(resp.optString("error"))
@@ -1383,6 +1392,11 @@ class MainActivity : Activity() {
         prefs.getString("sheetName", "REBAG HARIAN")
     )
 
+    private fun modeStandalone(): Boolean = standaloneAktif(
+        if (prefs.contains("standalone")) prefs.getBoolean("standalone", false)
+        else null
+    )
+
     private fun antreanMode(modeIni: String): JSONArray {
         val teks = prefs.getString(kunciAntrean(modeIni), null) ?: return JSONArray()
         return try {
@@ -1466,6 +1480,10 @@ class MainActivity : Activity() {
         action: String, data: JSONArray,
         extra: JSONObject? = null, cb: (JSONObject, String) -> Unit
     ) {
+        if (modeStandalone()) {
+            statusText.text = "Mode standalone: data tersimpan lokal, tidak dikirim ke sheet."
+            return
+        }
         val url = urlWebApp(prefs.getString("url", ""))
         if (!url.startsWith("https://")) {
             statusText.text = "Buka Pengaturan dan isi URL Web App dulu."

@@ -34,6 +34,7 @@ class DataBaruWorker(
             val prefs = applicationContext.getSharedPreferences(
                 "rebag", Context.MODE_PRIVATE
             )
+            if (prefs.getBoolean("standalone", false)) return Result.success()
             if (!notifikasiAktif(prefs)) return Result.success()
             val mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
             val url = MainActivity.urlWebApp(prefs.getString("url", ""))
