@@ -120,6 +120,17 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun kunciImporCsvHanyaModeAktif() {
+        assertEquals(listOf("rows_banpang"),
+            MainActivity.kunciImpor("banpang", false))
+        assertEquals(listOf("rows_sphp"), MainActivity.kunciImpor("sphp", false))
+    }
+
+    @Test fun kunciImporXlsxMenimpaDuaMode() {
+        assertEquals(listOf("rows_sphp", "rows_banpang"),
+            MainActivity.kunciImpor("banpang", true))
+    }
+
     @Test fun tokenDefaultBebas() {
         assertEquals("bebas", MainActivity.tokenDariPrefs(null))
         assertEquals("bebas", MainActivity.tokenDariPrefs(""))

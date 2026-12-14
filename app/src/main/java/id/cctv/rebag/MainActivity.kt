@@ -117,6 +117,12 @@ class MainActivity : Activity() {
             return masuk to keluar
         }
 
+        fun kunciImpor(mode: String, xlsx: Boolean): List<String> =
+            if (xlsx) listOf(
+                RebagMode.rowsKey(RebagMode.SPHP),
+                RebagMode.rowsKey(RebagMode.BANPANG)
+            ) else listOf(RebagMode.rowsKey(RebagMode.key(mode)))
+
         fun tokenDariPrefs(tersimpan: String?): String =
             tersimpan?.trim()?.takeIf { it.isNotEmpty() } ?: "bebas"
 
@@ -1630,7 +1636,8 @@ class MainActivity : Activity() {
         try {
             val nama = uri.lastPathSegment.orEmpty()
             val isi = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
-            val hasil = if (nama.endsWith(".xlsx", true))
+            val dariXlsx = nama.endsWith(".xlsx", true)
+            val hasil = if (dariXlsx)
                 DataImporter.xlsx(isi)
             else
                 DataImporter.HasilImpor(
@@ -1639,13 +1646,18 @@ class MainActivity : Activity() {
                 )
             AlertDialog.Builder(this)
                 .setTitle("Impor data")
-                .setMessage("Timpa data lokal dengan ${hasil.sphp.length()} baris SPHP " +
-                    "dan ${hasil.banpang.length()} baris Banpang?")
+                .setMessage(if (dariXlsx)
+                    "Timpa data lokal dengan ${hasil.sphp.length()} baris SPHP " +
+                        "dan ${hasil.banpang.length()} baris Banpang?"
+                else
+                    "Timpa data ${RebagMode.label(RebagMode.key(mode))} lokal " +
+                        "dengan ${hasil.sphp.length()} baris?")
                 .setPositiveButton("Impor") { _, _ ->
-                    prefs.edit()
-                        .putString(RebagMode.rowsKey(RebagMode.SPHP), hasil.sphp.toString())
-                        .putString(RebagMode.rowsKey(RebagMode.BANPANG), hasil.banpang.toString())
-                        .apply()
+                    val kunci = kunciImpor(mode, dariXlsx)
+                    val nilai = listOf(hasil.sphp.toString(), hasil.banpang.toString())
+                    val editor = prefs.edit()
+                    kunci.forEachIndexed { i, k -> editor.putString(k, nilai[i]) }
+                    editor.apply()
                     rows = JSONArray(prefs.getString(RebagMode.rowsKey(mode), "[]"))
                     refresh()
                     hitung()
