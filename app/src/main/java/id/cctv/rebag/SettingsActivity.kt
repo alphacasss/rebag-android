@@ -25,6 +25,7 @@ class SettingsActivity : Activity() {
 
     private val prefs by lazy { getSharedPreferences("rebag", Context.MODE_PRIVATE) }
     private lateinit var urlEdit: EditText
+    private lateinit var tokenEdit: EditText
     private lateinit var updateEdit: EditText
     private lateinit var autoCheck: CheckBox
     private lateinit var notifAktif: CheckBox
@@ -74,6 +75,17 @@ class SettingsActivity : Activity() {
             textSize = 14f
         }
         card.addView(urlEdit)
+
+        card.addView(Ui.label(this, "Token Web App"))
+        tokenEdit = EditText(this).apply {
+            hint = "bebas"
+            setText(prefs.getString("tokenWebapp", "bebas") ?: "bebas")
+            setSingleLine(true)
+            textSize = 14f
+        }
+        card.addView(tokenEdit)
+        card.addView(Ui.hint(this,
+            "Isi sama dengan TOKEN di Apps Script. Biarkan 'bebas' bila script masih memakai '***'."))
 
         card.addView(Ui.label(this, "ID Spreadsheet Banpang (file lama)"))
         sidBanpangEdit = EditText(this).apply {
@@ -279,6 +291,7 @@ class SettingsActivity : Activity() {
         }
         prefs.edit()
             .putString("url", url)
+            .putString("tokenWebapp", tokenEdit.text.toString().trim().ifBlank { "bebas" })
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
             .putBoolean("notif_aktif", baruAktif)
@@ -453,7 +466,7 @@ class SettingsActivity : Activity() {
         Thread {
             try {
                 val body = JSONObject().apply {
-                    put("token", "bebas")
+                    put("token", MainActivity.tokenDariPrefs(prefs.getString("tokenWebapp", null)))
                     put("sheet", nama)
                     put("spreadsheetId", sidAktif())
                     put("action", "buat")
@@ -512,7 +525,7 @@ class SettingsActivity : Activity() {
                 Thread {
                     try {
                         val body = JSONObject().apply {
-                            put("token", "bebas")
+                            put("token", MainActivity.tokenDariPrefs(prefs.getString("tokenWebapp", null)))
                             put("action", "migrasiPemisahan")
                             put("sheet", tabAktif())
                             put("spreadsheetId", sidAktif())
@@ -565,7 +578,7 @@ class SettingsActivity : Activity() {
         Thread {
             try {
                 val body = JSONObject().apply {
-                    put("token", "bebas")
+                    put("token", MainActivity.tokenDariPrefs(prefs.getString("tokenWebapp", null)))
                     put("action", "daftar")
                     put("spreadsheetId", sidAktif())
                     put("rows", org.json.JSONArray())

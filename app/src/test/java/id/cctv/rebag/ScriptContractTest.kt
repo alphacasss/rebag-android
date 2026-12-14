@@ -66,6 +66,20 @@ class ScriptContractTest {
     }
 
     @Test
+    fun tokenWebAppDicekScript() {
+        skrip.forEach { f ->
+            val t = f.readText()
+            assertTrue("${f.name} tidak punya pemeriksaan token", t.contains("TOKEN !== '***'"))
+            assertTrue("${f.name} tidak menolak token salah",
+                t.contains("Token Web App salah"))
+        }
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("tokenDariPrefs("))
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue(s.contains("Token Web App"))
+    }
+
+    @Test
     fun pencarianDataDiAplikasi() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("Cari tanggal / lokasi / keterangan"))

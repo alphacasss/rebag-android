@@ -117,6 +117,9 @@ class MainActivity : Activity() {
             return masuk to keluar
         }
 
+        fun tokenDariPrefs(tersimpan: String?): String =
+            tersimpan?.trim()?.takeIf { it.isNotEmpty() } ?: "bebas"
+
         fun standaloneAktif(tersimpan: Boolean?): Boolean = tersimpan == true
 
         fun harusTarikOtomatis(extra: Boolean?, firstCreate: Boolean): Boolean =
@@ -1488,7 +1491,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val body = JSONObject().apply {
-                    put("token", "bebas")
+                    put("token", tokenDariPrefs(prefs.getString("tokenWebapp", null)))
                     put("sheet", item.optString("sheet"))
                     put("spreadsheetId", item.optString("sid"))
                     put("pengali", item.optInt("pengali"))
@@ -1556,7 +1559,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val body = JSONObject().apply {
-                    put("token", "bebas")
+                    put("token", tokenDariPrefs(prefs.getString("tokenWebapp", null)))
                     put("sheet", requestSheet)
                     put("spreadsheetId", sid)
                     put("pengali", RebagMode.pengali(requestMode))
@@ -1595,6 +1598,7 @@ class MainActivity : Activity() {
                             .put("sheet", requestSheet)
                             .put("sid", sid)
                             .put("url", url)
+                            .put("token", tokenDariPrefs(prefs.getString("tokenWebapp", null)))
                             .put("pengali", RebagMode.pengali(requestMode))
                             .put("waktu", hariIni())
                         val lama = antreanMode(requestMode)

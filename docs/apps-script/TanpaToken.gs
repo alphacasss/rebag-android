@@ -78,6 +78,10 @@ function doPost(e) {
       return _out({ ok: false, error: 'JSON tidak valid' });
     }
 
+    if (TOKEN !== '***' && body.token !== TOKEN) {
+      return _out({ ok: false, error: 'Token Web App salah' });
+    }
+
     var aksi = body.action || 'tambah';
     if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar' && aksi !== 'setSaldo' && aksi !== 'bacaPengeluaran' && aksi !== 'migrasiPemisahan' && aksi !== 'cekbaru') {
       return _out({ ok: false, error: 'Tidak ada baris' });

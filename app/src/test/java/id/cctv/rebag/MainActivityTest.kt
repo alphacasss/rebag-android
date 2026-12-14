@@ -120,6 +120,12 @@ class MainActivityTest {
             MainActivity.labelKolomRekap("sphp"))
     }
 
+    @Test fun tokenDefaultBebas() {
+        assertEquals("bebas", MainActivity.tokenDariPrefs(null))
+        assertEquals("bebas", MainActivity.tokenDariPrefs(""))
+        assertEquals("rahasia", MainActivity.tokenDariPrefs("rahasia"))
+    }
+
     @Test fun filterRowsMencariTeksBeberapaKolom() {
         val rows = JSONArray().apply {
             put(JSONArray().put("1").put("09-12-2026").put("0").put("0").put("1")

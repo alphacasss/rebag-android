@@ -53,7 +53,8 @@ class DataBaruWorker(
             if (sid.isBlank()) return Result.success()
 
             val body = JSONObject().apply {
-                put("token", "bebas")
+                put("token", MainActivity.tokenDariPrefs(
+                    prefs.getString("tokenWebapp", null)))
                 put("action", "cekbaru")
                 put("sheet", sheet)
                 put("spreadsheetId", sid)
