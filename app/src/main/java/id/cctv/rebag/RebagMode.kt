@@ -1,11 +1,14 @@
 package id.cctv.rebag
 
+import org.json.JSONObject
+
 object RebagMode {
     private val ID_DARI_LINK = Regex("/spreadsheets/d/([A-Za-z0-9_-]+)")
 
     const val BANPANG = "banpang"
     const val SPHP = "sphp"
     const val SPHP_TAB = "REBAG SPHP"
+    const val TAB_KELUAR = "PENGELUARAN"
 
     fun key(mode: String?): String =
         if (mode?.trim()?.lowercase() == SPHP) SPHP else BANPANG
@@ -51,4 +54,54 @@ object RebagMode {
     fun spreadsheetId(mode: String, tersimpan: String?, lama: String): String =
         if (key(mode) == BANPANG) lama
         else tersimpan?.trim()?.takeIf { it.isNotEmpty() } ?: ""
+
+    fun sheetKeluarMapKey(mode: String): String = "sheetKeluarMap_${key(mode)}"
+
+    fun rowsSheetKey(mode: String, sheet: String): String = "${rowsKey(mode)}::$sheet"
+
+    fun draftSheetKey(mode: String, sheet: String): String = "${draftKey(mode)}::$sheet"
+
+    fun notifMasukSheetKey(mode: String, sheet: String): String =
+        "${notifMasukKey(mode)}::$sheet"
+
+    fun notifKeluarSheetKey(mode: String, sheet: String): String =
+        "${notifKeluarKey(mode)}::$sheet"
+
+    fun namaTabKeluar(namaMasuk: String): String {
+        val nama = namaMasuk.trim()
+        return if (nama == SPHP_TAB) TAB_KELUAR else "$nama - $TAB_KELUAR"
+    }
+
+    fun bacaPetaKeluar(json: String?): Map<String, String> {
+        if (json.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(json)
+            val hasil = mutableMapOf<String, String>()
+            obj.keys().forEach { k ->
+                val v = obj.optString(k, "")
+                if (v.isNotBlank()) hasil[k] = v
+            }
+            hasil
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun tabKeluarEfektif(
+        mode: String, sheet: String, peta: Map<String, String>
+    ): String {
+        if (key(mode) != SPHP) return ""
+        val nama = sheet.trim()
+        return peta[nama]?.takeIf { it.isNotBlank() }
+            ?: if (nama == SPHP_TAB) TAB_KELUAR else "$nama - $TAB_KELUAR"
+    }
+
+    fun petaKeluarDengan(
+        peta: Map<String, String>, sheet: String, keluar: String
+    ): String {
+        val obj = JSONObject()
+        peta.forEach { (k, v) -> obj.put(k, v) }
+        obj.put(sheet.trim(), keluar.trim())
+        return obj.toString()
+    }
 }
