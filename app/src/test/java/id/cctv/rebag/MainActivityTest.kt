@@ -413,4 +413,58 @@ class MainActivityTest {
         assertEquals(true, MainActivity.urlWebApp(null).contains("AKfycbyzIpsMy5"))
         assertEquals("https://adat/exec", MainActivity.urlWebApp(" https://adat/exec "))
     }
+
+    @Test fun sheetBerubahTerdeteksi() {
+        assertTrue(MainActivity.sheetBerubah("REBAG SPHP", "REBAG SPHP 2"))
+        assertTrue(MainActivity.sheetBerubah(null, "REBAG SPHP"))
+        assertFalse(MainActivity.sheetBerubah("A", "A"))
+    }
+
+    @Test fun ekstraTabMengirimSheetKeluar() {
+        val e = MainActivity.ekstraTab("REBAG SPHP 2 - PENGELUARAN", "X")
+        assertEquals("REBAG SPHP 2 - PENGELUARAN", e.getString("sheet"))
+        assertEquals("X", e.getString("sheetKeluar"))
+        assertFalse(MainActivity.ekstraTab("PENGELUARAN").has("sheetKeluar"))
+    }
+
+    @Test fun tabUntukBarisPakaiTabKeluarArgumen() {
+        val keluar = JSONArray().put(1).put("09-12-2026").put(0).put(0)
+            .put(0).put(0).put("KELUAR").put(3).put("x")
+        assertEquals("B - PENGELUARAN",
+            MainActivity.tabUntukBaris(keluar, "sphp", "B", "B - PENGELUARAN"))
+    }
+
+    @Test fun noBerikutnyaDihitungPerTabKeluar() {
+        val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50)
+            .put(10).put(50).put("A01.1.1").put(0).put("")
+        val keluar = JSONArray().put(1).put("09-12-2026").put(10).put(50)
+            .put(0).put(0).put("KELUAR").put(3).put("x")
+        val semua = JSONArray().put(masuk).put(keluar)
+        assertEquals(2, MainActivity.noBerikutnya(
+            semua, "sphp", "B", true, "B - PENGELUARAN"))
+    }
+
+    @Test fun pisahBarisPerTabPakaiTabKeluar() {
+        val masuk = JSONArray().put(1).put("09-12-2026").put(10).put(50)
+            .put(10).put(50).put("A01.1.1").put(0).put("")
+        val keluar = JSONArray().put(1).put("09-12-2026").put(10).put(50)
+            .put(0).put(0).put("KELUAR").put(3).put("x")
+        val semua = JSONArray().put(masuk).put(keluar)
+        val (a, b) = MainActivity.pisahBarisPerTab(
+            semua, "sphp", "B", "B - PENGELUARAN")
+        assertEquals(1, a.length())
+        assertEquals(1, b.length())
+    }
+
+    @Test fun kunciImporCsvPerSheet() {
+        assertEquals(listOf("rows_sphp::BARU"),
+            MainActivity.kunciImpor("sphp", false, "BARU"))
+        assertEquals(listOf("rows_banpang"),
+            MainActivity.kunciImpor("banpang", false, "BARU"))
+    }
+
+    @Test fun kunciImporXlsxSheetAktif() {
+        assertEquals(listOf("rows_sphp::BARU", "rows_banpang"),
+            MainActivity.kunciImpor("sphp", true, "BARU"))
+    }
 }
