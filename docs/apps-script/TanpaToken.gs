@@ -136,11 +136,22 @@ function doPost(e) {
       var namaHapus = body.sheet || body.namaTab || '';
       var shHapus = ss.getSheetByName(namaHapus);
       if (!shHapus) return _out({ ok: false, error: 'Tab tidak ditemukan: ' + namaHapus });
-      if (ss.getSheets().length <= 1) {
-        return _out({ ok: false, error: 'Tidak bisa menghapus satu-satunya tab.' });
+      var namaHapusKeluar = body.sheetKeluar ? String(body.sheetKeluar).trim() : '';
+      var shHapusKeluar = namaHapusKeluar ? ss.getSheetByName(namaHapusKeluar) : null;
+      if (namaHapusKeluar && !shHapusKeluar) {
+        return _out({ ok: false,
+          error: 'Tab pengeluaran tidak ditemukan: ' + namaHapusKeluar });
+      }
+      var jumlahHapus = namaHapusKeluar ? 2 : 1;
+      if (ss.getSheets().length - jumlahHapus < 1 ||
+          (namaHapusKeluar && ss.getSheets().length < 4)) {
+        return _out({ ok: false,
+          error: 'Tidak bisa menghapus pasangan sheet terakhir.' });
       }
       ss.deleteSheet(shHapus);
-      return _out({ ok: true, action: 'hapusTab', sheet: namaHapus });
+      if (shHapusKeluar) ss.deleteSheet(shHapusKeluar);
+      return _out({ ok: true, action: 'hapusTab', sheet: namaHapus,
+        sheetKeluar: namaHapusKeluar });
     }
 
     if (aksi === 'bersihRingkasan') {
@@ -576,10 +587,16 @@ function doPost(e) {
     }
 
     if (aksi === 'buat') {
-      // Buat tab baru (format 7 kolom)
+      // Buat tab baru (format 7 kolom) dan, bila diminta, tab pengeluarannya.
       var namaTab = body.sheet || body.tab || NAMA_TAB;
+      var namaTabKeluar = body.sheetKeluar ? String(body.sheetKeluar).trim() : '';
       _buatTab(ss, namaTab, pengali);
-      return _out({ ok: true, action: 'buat', sheet: namaTab });
+      if (namaTabKeluar && !ss.getSheetByName(namaTabKeluar)) {
+        var shBaruKeluar = ss.insertSheet(namaTabKeluar);
+        _formatPengeluaran(shBaruKeluar, pengali);
+      }
+      return _out({ ok: true, action: 'buat', sheet: namaTab,
+        sheetKeluar: namaTabKeluar });
     }
 
     if (aksi === 'edit') {

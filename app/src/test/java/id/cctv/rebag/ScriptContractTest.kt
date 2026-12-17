@@ -433,4 +433,47 @@ class ScriptContractTest {
             skrip[1].readText().lines().joinToString("\n")
         )
     }
+
+    private fun cabang(isi: String, awal: String, akhir: String): String {
+        val mulai = isi.indexOf(awal)
+        val selesai = isi.indexOf(akhir, mulai + 1)
+        assertTrue("$awal tidak ditemukan", mulai >= 0)
+        assertTrue("$akhir tidak ditemukan", selesai > mulai)
+        return isi.substring(mulai, selesai)
+    }
+
+    @Test
+    fun buatMembuatPasangan() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'buat'", "aksi === 'edit'")
+            assertTrue("$file cabang buat tidak memakai sheetKeluar",
+                c.contains("body.sheetKeluar"))
+            assertTrue("$file buat tidak mengembalikan sheetKeluar",
+                c.contains("sheetKeluar: "))
+        }
+    }
+
+    @Test
+    fun hapusTabMenghapusPasangan() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'hapusTab'",
+                "if (aksi === 'bersihRingkasan')")
+            assertTrue("$file hapusTab tidak memeriksa jumlah tab",
+                c.contains("getSheets().length"))
+            assertTrue("$file hapusTab tidak memakai sheetKeluar",
+                c.contains("body.sheetKeluar"))
+            assertTrue("$file hapusTab tidak mengembalikan sheetKeluar",
+                c.contains("sheetKeluar: "))
+        }
+    }
+
+    @Test
+    fun guardPasanganTerakhir() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'hapusTab'",
+                "if (aksi === 'bersihRingkasan')")
+            assertTrue("$file tidak punya guard minimal empat tab",
+                c.contains("< 4") || c.contains(">= 4"))
+        }
+    }
 }
