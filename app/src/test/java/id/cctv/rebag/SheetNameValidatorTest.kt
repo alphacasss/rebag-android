@@ -30,4 +30,24 @@ class SheetNameValidatorTest {
     @Test fun duplikatIgnoreCaseTerdeteksi() {
         assertTrue(SheetNameValidator.sudahAda("JAN", listOf("Januari", "jan")))
     }
+
+    @Test fun namaDenganApostrofDiTengahDitolak() {
+        assertTrue(SheetNameValidator.validasi("Beras' 26")!!.isNotBlank())
+    }
+
+    @Test fun namaPemasukanTerlaluPanjangDitolak() {
+        assertNotNull(SheetNameValidator.validasiNamaPemasukan("a".repeat(87)))
+    }
+
+    @Test fun namaPemasukanKeluarDitolak() {
+        assertNotNull(SheetNameValidator.validasiNamaPemasukan("PENGELUARAN"))
+    }
+
+    @Test fun namaBerakhirSufiksDitolak() {
+        assertNotNull(SheetNameValidator.validasiNamaPemasukan("Jan - PENGELUARAN"))
+    }
+
+    @Test fun nama86KarakterDiterima() {
+        assertNull(SheetNameValidator.validasiNamaPemasukan("a".repeat(86)))
+    }
 }
