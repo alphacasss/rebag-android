@@ -9,6 +9,7 @@ var NAMA_TAB = 'REBAG HARIAN';
 var NAMA_TAB_SPHP = 'REBAG SPHP';
 var NAMA_TAB_KELUAR = 'PENGELUARAN';
 var JUMLAH_KOLOM_KELUAR = 5;
+var NAMA_KELUAR_AKTIF = NAMA_TAB_KELUAR;
 
 /** Buka file spreadsheet yang diminta; kosong = file bawaan (Windows). */
 function _bukaSS(id) {
@@ -24,6 +25,33 @@ function _pengali(v) {
   var n = Number(s);
   return Number.isFinite(n) && n > 0 ? n : 10;
 }
+
+/** Nama tab pengeluaran pasangan untuk sebuah tab pemasukan. */
+function _namaTabKeluar(namaMasuk) {
+  var nama = String(namaMasuk || NAMA_TAB_SPHP).trim();
+  return nama === NAMA_TAB_SPHP ? NAMA_TAB_KELUAR : nama + ' - PENGELUARAN';
+}
+
+/** Resolusi tab pengeluaran: explicit > legacy, jangan menebak dari nama pemasukan. */
+function _namaKeluarDariBody(body) {
+  if (body.sheet === NAMA_TAB_KELUAR) return NAMA_TAB_KELUAR;
+  if (body.sheetKeluar && String(body.sheetKeluar).trim() !== '') {
+    return String(body.sheetKeluar).trim();
+  }
+  return NAMA_TAB_KELUAR;
+}
+
+/** Ambil (atau buat) tab pengeluaran yang diminta aplikasi. */
+function _tabKeluar(ss, body, pengali) {
+  var nama = _namaKeluarDariBody(body);
+  var sh = ss.getSheetByName(nama);
+  if (!sh) {
+    sh = ss.insertSheet(nama);
+    _formatPengeluaran(sh, pengali);
+  }
+  return sh;
+}
+
 var TOKEN = '***';
 
 var APP_VERSION = 23;
@@ -51,6 +79,7 @@ function doGet(e) {
       });
     }
     var pengali = _pengali(e && e.parameter ? e.parameter.pengali : 10);
+    NAMA_KELUAR_AKTIF = _namaKeluarDariBody(e && e.parameter ? e.parameter : {});
     var ss = _bukaSS(e && e.parameter ? e.parameter.spreadsheetId : '');
     var sh = _pastikanTab(ss, e && e.parameter.sheet ? e.parameter.sheet : NAMA_TAB, pengali);
     _refreshRingkasanRingan(sh, pengali);
@@ -82,6 +111,7 @@ function doPost(e) {
       return _out({ ok: false, error: 'Token Web App salah' });
     }
 
+    NAMA_KELUAR_AKTIF = _namaKeluarDariBody(body);
     var aksi = body.action || 'tambah';
     if ((!body.rows || !body.rows.length) && aksi !== 'baca' && aksi !== 'hapus' && aksi !== 'clear' && aksi !== 'edit' && aksi !== 'format' && aksi !== 'daftar' && aksi !== 'buat' && aksi !== 'hapusTab' && aksi !== 'bersihRingkasan' && aksi !== 'migrasiKeluar' && aksi !== 'setSaldo' && aksi !== 'bacaPengeluaran' && aksi !== 'migrasiPemisahan' && aksi !== 'cekbaru') {
       return _out({ ok: false, error: 'Tidak ada baris' });
@@ -106,11 +136,22 @@ function doPost(e) {
       var namaHapus = body.sheet || body.namaTab || '';
       var shHapus = ss.getSheetByName(namaHapus);
       if (!shHapus) return _out({ ok: false, error: 'Tab tidak ditemukan: ' + namaHapus });
-      if (ss.getSheets().length <= 1) {
-        return _out({ ok: false, error: 'Tidak bisa menghapus satu-satunya tab.' });
+      var namaHapusKeluar = body.sheetKeluar ? String(body.sheetKeluar).trim() : '';
+      var shHapusKeluar = namaHapusKeluar ? ss.getSheetByName(namaHapusKeluar) : null;
+      if (namaHapusKeluar && !shHapusKeluar) {
+        return _out({ ok: false,
+          error: 'Tab pengeluaran tidak ditemukan: ' + namaHapusKeluar });
+      }
+      var jumlahHapus = namaHapusKeluar ? 2 : 1;
+      if (ss.getSheets().length - jumlahHapus < 1 ||
+          (namaHapusKeluar && ss.getSheets().length < 4)) {
+        return _out({ ok: false,
+          error: 'Tidak bisa menghapus pasangan sheet terakhir.' });
       }
       ss.deleteSheet(shHapus);
-      return _out({ ok: true, action: 'hapusTab', sheet: namaHapus });
+      if (shHapusKeluar) ss.deleteSheet(shHapusKeluar);
+      return _out({ ok: true, action: 'hapusTab', sheet: namaHapus,
+        sheetKeluar: namaHapusKeluar });
     }
 
     if (aksi === 'bersihRingkasan') {
@@ -173,7 +214,7 @@ function doPost(e) {
         }
       }
       var keluarCek = 0;
-      var shCekK = ss.getSheetByName(NAMA_TAB_KELUAR);
+      var shCekK = ss.getSheetByName(NAMA_KELUAR_AKTIF);
       if (shCekK) {
         var ringCekK = _cariRingkasan(shCekK);
         var akhirCekK = ringCekK ? ringCekK - 1
@@ -224,7 +265,7 @@ function doPost(e) {
 
     // Baca pengeluaran dalam bentuk 9 kolom supaya aplikasi bisa menggabungkannya.
     if (aksi === 'bacaPengeluaran') {
-      var shBacaKeluar = _pastikanTabKeluar(ss);
+      var shBacaKeluar = _tabKeluar(ss, body, pengali);
       var ringBacaKeluar = _cariRingkasan(shBacaKeluar);
       var akhirBacaKeluar = ringBacaKeluar ? ringBacaKeluar - 1
         : Math.max(shBacaKeluar.getLastRow(), BARIS_DATA_AKHIR);
@@ -314,7 +355,7 @@ function doPost(e) {
         // Tidak ada yang dipindah, tapi nomor kedua tab tetap dirapikan.
         _rapikanNoTab(shMigrasi, JUMLAH_KOLOM, pengali);
         _rapikanAkumulasi(shMigrasi, JUMLAH_KOLOM, pengali);
-        var shRapiK = ss.getSheetByName(NAMA_TAB_KELUAR);
+        var shRapiK = ss.getSheetByName(NAMA_KELUAR_AKTIF);
         if (shRapiK) {
           _rapikanKolomKeluar(shRapiK, pengali);
           _rapikanNoTab(shRapiK, JUMLAH_KOLOM_KELUAR, pengali);
@@ -354,12 +395,13 @@ function doPost(e) {
     }
 
     // Tab pengeluaran punya format 4 kolom; jangan dibuat lewat _pastikanTab.
-    var sh = body.sheet === NAMA_TAB_KELUAR ? null : _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
+    var sh = body.sheet === NAMA_KELUAR_AKTIF ? null
+      : _pastikanTab(ss, body.sheet || body.tab || NAMA_TAB, pengali);
     var ringData = sh ? _cariRingkasan(sh) : 0;
 
     // Pengeluaran ditulis ke tab sendiri dan tidak mengubah saldo pemasukan.
-    if (aksi === 'tambah' && body.sheet === NAMA_TAB_KELUAR) {
-      var shTambahK = _pastikanTabKeluar(ss);
+    if (aksi === 'tambah' && body.sheet === NAMA_KELUAR_AKTIF) {
+      var shTambahK = _tabKeluar(ss, body, pengali);
       var kunciK = LockService.getScriptLock();
       try {
         kunciK.waitLock(30000);
@@ -410,12 +452,12 @@ function doPost(e) {
       _refreshRingkasanPengeluaran(shTambahK, pengali);
       kunciK.releaseLock();
       return _out({ ok: true, count: unikK.length, action: 'tambah',
-        sheet: NAMA_TAB_KELUAR, dilewati: dilewatiK });
+        sheet: NAMA_KELUAR_AKTIF, dilewati: dilewatiK });
     }
 
     if (aksi === 'hapus') {
-      if (body.sheet === NAMA_TAB_KELUAR) {
-        var shHapusK = _pastikanTabKeluar(ss);
+      if (body.sheet === NAMA_KELUAR_AKTIF) {
+        var shHapusK = _tabKeluar(ss, body, pengali);
         var ringHapusK = _cariRingkasan(shHapusK);
         var akhirHapusK = ringHapusK ? ringHapusK - 1
           : Math.max(shHapusK.getLastRow(), BARIS_DATA_AWAL);
@@ -437,7 +479,7 @@ function doPost(e) {
         ketemuHapusK.forEach(function (r) { shHapusK.deleteRow(r); });
         _refreshRingkasanPengeluaran(shHapusK, pengali);
         return _out({ ok: true, count: ketemuHapusK.length,
-          action: 'hapus', sheet: NAMA_TAB_KELUAR });
+          action: 'hapus', sheet: NAMA_KELUAR_AKTIF });
       }
       var dicari = body.rows.map(_barisNormal);
       var akhir = ringData ? ringData - 1
@@ -545,20 +587,26 @@ function doPost(e) {
     }
 
     if (aksi === 'buat') {
-      // Buat tab baru (format 7 kolom)
+      // Buat tab baru (format 7 kolom) dan, bila diminta, tab pengeluarannya.
       var namaTab = body.sheet || body.tab || NAMA_TAB;
+      var namaTabKeluar = body.sheetKeluar ? String(body.sheetKeluar).trim() : '';
       _buatTab(ss, namaTab, pengali);
-      return _out({ ok: true, action: 'buat', sheet: namaTab });
+      if (namaTabKeluar && !ss.getSheetByName(namaTabKeluar)) {
+        var shBaruKeluar = ss.insertSheet(namaTabKeluar);
+        _formatPengeluaran(shBaruKeluar, pengali);
+      }
+      return _out({ ok: true, action: 'buat', sheet: namaTab,
+        sheetKeluar: namaTabKeluar });
     }
 
     if (aksi === 'edit') {
-      if (body.sheet === NAMA_TAB_KELUAR) {
+      if (body.sheet === NAMA_KELUAR_AKTIF) {
         var lamaK = body.lama;
         var baruK = body.baru;
         if (!lamaK || !baruK) {
           return _out({ ok: false, error: 'Data edit tidak lengkap' });
         }
-        var shEditK = _pastikanTabKeluar(ss);
+        var shEditK = _tabKeluar(ss, body, pengali);
         var ringEditK = _cariRingkasan(shEditK);
         var akhirEditK = ringEditK ? ringEditK - 1
           : Math.max(shEditK.getLastRow(), BARIS_DATA_AWAL);
@@ -582,7 +630,7 @@ function doPost(e) {
           _angka(gantiK[7]), _angka(gantiK[7]) * pengali, _teks(gantiK[8])
         ]]).setFontSize(10);
         _refreshRingkasanPengeluaran(shEditK, pengali);
-        return _out({ ok: true, count: 1, action: 'edit', sheet: NAMA_TAB_KELUAR });
+        return _out({ ok: true, count: 1, action: 'edit', sheet: NAMA_KELUAR_AKTIF });
       }
       var lama = body.lama;
       var baru = body.baru;
@@ -637,8 +685,8 @@ function doPost(e) {
     }
 
     if (aksi === 'clear') {
-      if (body.sheet === NAMA_TAB_KELUAR) {
-        var shClearK = _pastikanTabKeluar(ss);
+      if (body.sheet === NAMA_KELUAR_AKTIF) {
+        var shClearK = _tabKeluar(ss, body, pengali);
         var ringClearK = _cariRingkasan(shClearK);
         var akhirClearK = ringClearK ? ringClearK - 1
           : Math.max(shClearK.getLastRow(), BARIS_DATA_AWAL);
@@ -655,7 +703,7 @@ function doPost(e) {
         }
         _refreshRingkasanPengeluaran(shClearK, pengali);
         return _out({ ok: true, count: jumlahClearK,
-          action: 'clear', sheet: NAMA_TAB_KELUAR });
+          action: 'clear', sheet: NAMA_KELUAR_AKTIF });
       }
       // Hapus semua baris data (biar sinkron dengan Hapus Semua di Android)
       var akhirData = ringData ? ringData - 1
@@ -1123,8 +1171,9 @@ function _refreshRingkasanPengeluaran(sh, pengali) {
 }
 
 /** Tulis tabel ringkasan di bawah area data. */
-function _tulisRingkasan(sh, ring, pengali) {
+function _tulisRingkasan(sh, ring, pengali, namaKeluar) {
   pengali = _pengali(pengali);
+  var refKeluar = "'" + (namaKeluar || NAMA_KELUAR_AKTIF || NAMA_TAB_KELUAR) + "'!C5:C100";
   var biru = '#1F3A5F';
   var putih = '#FFFFFF';
   var kuning = '#FFF2CC';
@@ -1165,8 +1214,8 @@ function _tulisRingkasan(sh, ring, pengali) {
       'COUNTA(C' + BARIS_DATA_AWAL + ':C' + akhirData + ')),0)',
     '=C' + (h + 3) + '*' + pengali,
     '=SUM(E' + BARIS_DATA_AWAL + ':E' + akhirData + ')',
-    '=IFERROR(SUM(PENGELUARAN!C5:C100),0)',
-    '=IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!C5:C100),C' + (h + 3) + ')',
+    '=IFERROR(SUM(' + refKeluar + '),0)',
+    '=IFERROR(C' + (h + 3) + '-SUM(' + refKeluar + '),C' + (h + 3) + ')',
     '=C' + (h + 7) + '*' + pengali
   ];
   for (var i = 0; i < label.length; i++) {

@@ -1,6 +1,8 @@
 package id.cctv.rebag
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RebagModeTest {
@@ -85,5 +87,68 @@ class RebagModeTest {
     @Test fun masukKeluarDariNilaiPositif() {
         assertEquals(7.0 to 0.0, RebagMode.masukKeluar(7.0))
         assertEquals(0.0 to 0.0, RebagMode.masukKeluar(0.0))
+    }
+
+    @Test fun namaTabKeluarLegacyDanTurunan() {
+        assertEquals("PENGELUARAN", RebagMode.namaTabKeluar("REBAG SPHP"))
+        assertEquals("REBAG SPHP 2 - PENGELUARAN",
+            RebagMode.namaTabKeluar("REBAG SPHP 2"))
+    }
+
+    @Test fun kunciPrefsDipisahPerSheet() {
+        assertEquals("rows_sphp::REBAG SPHP 2",
+            RebagMode.rowsSheetKey("sphp", "REBAG SPHP 2"))
+        assertEquals("draft_sphp::REBAG SPHP 2",
+            RebagMode.draftSheetKey("sphp", "REBAG SPHP 2"))
+        assertEquals("notif_masuk_sphp::REBAG SPHP 2",
+            RebagMode.notifMasukSheetKey("sphp", "REBAG SPHP 2"))
+        assertEquals("notif_keluar_sphp::REBAG SPHP 2",
+            RebagMode.notifKeluarSheetKey("sphp", "REBAG SPHP 2"))
+    }
+
+    @Test fun kunciPetaKeluarBerbedaTiapMode() {
+        assertEquals("sheetKeluarMap_sphp", RebagMode.sheetKeluarMapKey("sphp"))
+        assertEquals("sheetKeluarMap_banpang", RebagMode.sheetKeluarMapKey("banpang"))
+    }
+
+    @Test fun tabKeluarEfektifMemakaiLegacyDanKonvensi() {
+        assertEquals("PENGELUARAN",
+            RebagMode.tabKeluarEfektif("sphp", "REBAG SPHP", emptyMap()))
+        assertEquals("BARU - PENGELUARAN",
+            RebagMode.tabKeluarEfektif("sphp", "BARU", emptyMap()))
+    }
+
+    @Test fun tabKeluarEfektifMenghargaiOverride() {
+        assertEquals("KASIR - PENGELUARAN", RebagMode.tabKeluarEfektif(
+            "sphp", "BARU", mapOf("BARU" to "KASIR - PENGELUARAN")))
+    }
+
+    @Test fun tabKeluarEfektifBanpangKosong() {
+        assertEquals("", RebagMode.tabKeluarEfektif(
+            "banpang", "REBAG HARIAN", emptyMap()))
+    }
+
+    @Test fun bacaPetaKeluarDariJson() {
+        assertEquals("B", RebagMode.bacaPetaKeluar("{\"A\":\"B\"}")["A"])
+        assertTrue(RebagMode.bacaPetaKeluar(null).isEmpty())
+        assertTrue(RebagMode.bacaPetaKeluar("rusak").isEmpty())
+    }
+
+    @Test fun petaKeluarDenganMenyimpanOverride() {
+        val json = RebagMode.petaKeluarDengan(emptyMap(), "A", "A - PENGELUARAN")
+        assertEquals("A - PENGELUARAN", JSONObject(json).getString("A"))
+    }
+
+    @Test fun kunciLegacyKeSheetMemindahDataLokal() {
+        val peta = RebagMode.kunciLegacyKeSheet("sphp", "REBAG SPHP 2")
+        assertEquals("rows_sphp::REBAG SPHP 2", peta["rows_sphp"])
+        assertEquals("draft_sphp::REBAG SPHP 2", peta["draft_sphp"])
+        assertEquals("notif_masuk_sphp::REBAG SPHP 2", peta["notif_masuk_sphp"])
+        assertEquals("notif_keluar_sphp::REBAG SPHP 2", peta["notif_keluar_sphp"])
+    }
+
+    @Test fun kunciLegacyKeSheetTidakBerlakuUntukBanpang() {
+        assertTrue(RebagMode.kunciLegacyKeSheet("banpang", "BARU").isEmpty())
+        assertTrue(RebagMode.kunciLegacyKeSheet("sphp", "REBAG SPHP").isEmpty())
     }
 }

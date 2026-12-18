@@ -17,6 +17,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,6 +34,7 @@ class SettingsActivity : Activity() {
     private lateinit var temaGelapCheck: CheckBox
     private lateinit var intervalSpn: Spinner
     private lateinit var etSheetBaru: EditText
+    private lateinit var etKeluarTab: EditText
     private lateinit var sheetSpn: Spinner
     private lateinit var sheetsManager: SheetsManager
     private lateinit var akunHint: TextView
@@ -199,12 +201,12 @@ class SettingsActivity : Activity() {
         }))
         val emailAkun = sheetsManager.akunMasuk()?.email
         akunHint = Ui.hint(this,
-            if (emailAkun.isNullOrBlank()) "Belum login Google. Login hanya diperlukan untuk membuat sheet baru."
+            if (emailAkun.isNullOrBlank()) "Login Google hanya diperlukan untuk manajemen sheet Banpang."
             else "Login sebagai $emailAkun")
         cardSheet.addView(akunHint)
         cardSheet.addView(Ui.label(this, "Sheet aktif (tab Google Sheet yang dipakai aplikasi)"))
-        val daftar = daftarTabPrefs()
-            .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val daftar = filterTabPemasukan(daftarTabPrefs()
+            .split(",").map { it.trim() }.filter { it.isNotEmpty() })
         sheetSpn = Spinner(this).apply {
             setPrompt("Pilih sheet")
             layoutParams = LinearLayout.LayoutParams(
@@ -222,15 +224,26 @@ class SettingsActivity : Activity() {
             textSize = 14f
         }
         cardSheet.addView(etSheetBaru)
+        if (mode == RebagMode.SPHP) {
+            cardSheet.addView(Ui.label(this, "Nama tab pengeluaran"))
+            etKeluarTab = EditText(this).apply {
+                setText(keluarTabAktif())
+                setSingleLine(true)
+                textSize = 14f
+            }
+            cardSheet.addView(etKeluarTab)
+        }
         cardSheet.addView(Ui.row(this, Ui.button(this, "Simpan Sheet Aktif", false) {
             simpanSheetAktif(sheetSpn.selectedItem.toString())
         }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Buat Sheet Baru", false) { buatSheetBaru() }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Hapus Sheet", false) { konfirmasiHapusSheet() }))
         cardSheet.addView(Ui.row(this, Ui.button(this, "Sync Sheet List", false) { syncSheetList() }))
-        cardSheet.addView(Ui.row(this, Ui.button(this, "Pindahkan Pengeluaran Lama", false) {
-            konfirmasiMigrasi()
-        }))
+        if (mode == RebagMode.SPHP) {
+            cardSheet.addView(Ui.row(this, Ui.button(this, "Pindahkan Pengeluaran Lama", false) {
+                konfirmasiMigrasi()
+            }))
+        }
         cardSheet.addView(Ui.hint(this, "Baca nama sheet dari spreadsheet."))
         root.addView(cardSheet)
 
@@ -271,6 +284,41 @@ class SettingsActivity : Activity() {
         prefs.getString("sheetName", "REBAG HARIAN")
     )
 
+    private fun keluarTabAktif(): String {
+        val k = RebagMode.key(mode)
+        if (k != RebagMode.SPHP) return ""
+        val sheet = tabAktif()
+        val kunci = RebagMode.sheetKeluarMapKey(k)
+        val peta = RebagMode.bacaPetaKeluar(prefs.getString(kunci, null))
+        val nama = RebagMode.tabKeluarEfektif(k, sheet, peta)
+        prefs.edit().putString(kunci,
+            RebagMode.petaKeluarDengan(peta, sheet, nama)).apply()
+        return nama
+    }
+
+    private fun simpanKeluarAktif(nama: String) {
+        val k = RebagMode.key(mode)
+        if (k != RebagMode.SPHP) return
+        val kunci = RebagMode.sheetKeluarMapKey(k)
+        val peta = RebagMode.bacaPetaKeluar(prefs.getString(kunci, null))
+        prefs.edit().putString(kunci,
+            RebagMode.petaKeluarDengan(peta, tabAktif(), nama)).apply()
+    }
+
+    private fun tulisPetaKeluar(peta: Map<String, String>) {
+        val kunci = RebagMode.sheetKeluarMapKey(RebagMode.SPHP)
+        val obj = JSONObject()
+        peta.forEach { (key, value) -> obj.put(key, value) }
+        prefs.edit().putString(kunci, obj.toString()).apply()
+    }
+
+    private fun hapusEntriKeluar(sheet: String) {
+        val kunci = RebagMode.sheetKeluarMapKey(RebagMode.SPHP)
+        val peta = RebagMode.bacaPetaKeluar(prefs.getString(kunci, null)).toMutableMap()
+        peta.remove(sheet)
+        tulisPetaKeluar(peta)
+    }
+
     private fun sidAktif(): String = SheetsManager.idSheet(
         mode, prefs.getString(RebagMode.sidKey(mode), SheetTemplate.SPREADSHEET_ID_SPHP),
         SheetTemplate.SPREADSHEET_ID
@@ -292,6 +340,51 @@ class SettingsActivity : Activity() {
         if (tabBaru.isNotBlank()) {
             if (mode == RebagMode.BANPANG) tabBanpangEdit.setText(tabBaru)
             else tabSphpEdit.setText(tabBaru)
+        }
+        if (mode == RebagMode.SPHP) {
+            val lamaSphp = tabAktif()
+            val namaSphp = tabSphpEdit.text.toString().trim().ifBlank { RebagMode.SPHP_TAB }
+            val galat = SheetNameValidator.validasiNamaPemasukan(namaSphp)
+            if (galat != null) {
+                Toast.makeText(this, galat, Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (::etKeluarTab.isInitialized) {
+                val namaKeluar = etKeluarTab.text.toString().trim()
+                if (namaKeluar.isNotBlank()) {
+                    val daftarMasuk = daftarTabPrefs()
+                        .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    val peta = RebagMode.bacaPetaKeluar(
+                        prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null))
+                    val legacy = lamaSphp == RebagMode.SPHP_TAB &&
+                        namaKeluar.equals(RebagMode.TAB_KELUAR, ignoreCase = true)
+                    val galatK = validasiOverride(namaKeluar, daftarMasuk,
+                        peta.values.filter { it != keluarTabAktif() }, legacy)
+                    if (galatK != null) {
+                        Toast.makeText(this, galatK, Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    simpanKeluarAktif(namaKeluar)
+                }
+            }
+            if (namaSphp != lamaSphp) {
+                RebagMode.kunciLegacyKeSheet(RebagMode.SPHP, namaSphp)
+                    .forEach { (dari, ke) ->
+                        if (dari.startsWith("notif_")) {
+                            val nilai = prefs.getInt(dari, -1)
+                            if (nilai >= 0) prefs.edit().putInt(ke, nilai).apply()
+                        } else {
+                            val nilai = prefs.getString(dari, null)
+                            if (nilai != null) prefs.edit().putString(ke, nilai).apply()
+                        }
+                    }
+                val peta = RebagMode.bacaPetaKeluar(
+                    prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null))
+                    .toMutableMap()
+                val nilai = peta.remove(lamaSphp) ?: RebagMode.TAB_KELUAR
+                peta[namaSphp] = nilai
+                tulisPetaKeluar(peta)
+            }
         }
         val temaLama = prefs.getBoolean("tema_gelap", false)
         val lamaAktif = prefs.getBoolean("notif_aktif", true)
@@ -342,6 +435,13 @@ class SettingsActivity : Activity() {
     }
 
     private fun simpanSheetAktif(nama: String) {
+        if (mode == RebagMode.SPHP) {
+            val galat = SheetNameValidator.validasiNamaPemasukan(nama)
+            if (galat != null) {
+                Toast.makeText(this, galat, Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
         prefs.edit()
             .putString(RebagMode.sheetKey(mode), nama)
             .apply()
@@ -356,16 +456,23 @@ class SettingsActivity : Activity() {
 
     private fun buatSheetBaru() {
         val nama = etSheetBaru.text.toString().trim()
-        val galat = SheetNameValidator.validasi(nama)
+        val galat = if (mode == RebagMode.SPHP)
+            SheetNameValidator.validasiNamaPemasukan(nama)
+        else SheetNameValidator.validasi(nama)
         if (galat != null) {
             Toast.makeText(this, galat, Toast.LENGTH_SHORT).show()
             return
         }
+        val pasangan = if (mode == RebagMode.SPHP) RebagMode.namaTabKeluar(nama) else ""
+        val pesan = if (pasangan.isEmpty()) "Buat tab '$nama' di Google Sheet?"
+        else "Buat tab '$nama' dan tab pengeluaran '$pasangan' di Google Sheet SPHP?"
         AlertDialog.Builder(this)
             .setTitle("Buat sheet")
-            .setMessage("Buat tab '$nama' di Google Sheet?")
+            .setMessage(pesan)
             .setPositiveButton("Buat") { _, _ ->
-                if (sheetsManager.akunMasuk() == null) {
+                if (mode == RebagMode.SPHP) {
+                    buatSheetLewatScript(nama)
+                } else if (sheetsManager.akunMasuk() == null) {
                     namaTertunda = nama
                     loginUntukBuat = true
                     startActivityForResult(sheetsManager.intentLogin(), reqLogin)
@@ -375,6 +482,66 @@ class SettingsActivity : Activity() {
             }
             .setNegativeButton("Batal", null)
             .show()
+    }
+
+    private fun buatSheetLewatScript(nama: String) {
+        if (!mintaSid()) return
+        val url = urlEdit.text.toString().trim()
+            .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
+        if (!url.startsWith("https://")) {
+            Toast.makeText(this, "Isi URL Web App dulu di Pengaturan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val keluar = RebagMode.namaTabKeluar(nama)
+        Thread {
+            try {
+                val body = JSONObject().apply {
+                    put("token", MainActivity.tokenDariPrefs(prefs.getString("tokenWebapp", null)))
+                    put("action", "buat")
+                    put("sheet", nama)
+                    put("sheetKeluar", keluar)
+                    put("spreadsheetId", sidAktif())
+                    put("pengali", RebagMode.pengali(mode))
+                    put("rows", JSONArray())
+                }
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                runOnUiThread {
+                    if (resp.optBoolean("ok")) {
+                        val daftar = daftarSheetPrefs().toMutableList()
+                        if (!SheetNameValidator.sudahAda(nama, daftar)) daftar.add(0, nama)
+                        val peta = RebagMode.bacaPetaKeluar(
+                            prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null)
+                        ).toMutableMap()
+                        peta[nama] = resp.optString("sheetKeluar").ifBlank { keluar }
+                        tulisPetaKeluar(peta)
+                        prefs.edit()
+                            .putString(RebagMode.sheetKey(mode), nama)
+                            .putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(","))
+                            .apply()
+                        etSheetBaru.setText(nama)
+                        if (::etKeluarTab.isInitialized) etKeluarTab.setText(peta[nama])
+                        pilihSheetList(daftar)
+                        Toast.makeText(this@SettingsActivity,
+                            "Sheet '$nama' dan '${peta[nama]}' dibuat.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@SettingsActivity,
+                            "Gagal: ${resp.optString("error")}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@SettingsActivity,
+                        "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private fun buatSheetLewatApi(nama: String) {
@@ -411,11 +578,20 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, "Tidak bisa menghapus satu-satunya sheet.", Toast.LENGTH_SHORT).show()
             return
         }
+        val petaHapus = RebagMode.bacaPetaKeluar(
+            prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null))
+        val pasangan = if (mode == RebagMode.SPHP)
+            RebagMode.tabKeluarEfektif(RebagMode.SPHP, nama, petaHapus) else ""
+        val pesanHapus = if (pasangan.isEmpty())
+            "Hapus sheet '$nama'? Semua data di sheet ini akan hilang permanen."
+        else "Hapus sheet '$nama' dan sheet pengeluaran '$pasangan'? Data keduanya akan hilang permanen."
         AlertDialog.Builder(this)
             .setTitle("Hapus sheet")
-            .setMessage("Hapus sheet '$nama'? Semua data di sheet ini akan hilang permanen.")
+            .setMessage(pesanHapus)
             .setPositiveButton("HAPUS") { _, _ ->
-                if (sheetsManager.akunMasuk() == null) {
+                if (mode == RebagMode.SPHP) {
+                    hapusSheetLewatScript(nama, sisa)
+                } else if (sheetsManager.akunMasuk() == null) {
                     namaTertunda = nama
                     hapusTertunda = true
                     startActivityForResult(sheetsManager.intentLogin(), reqLogin)
@@ -428,6 +604,10 @@ class SettingsActivity : Activity() {
     }
 
     private fun jalankanHapusSheet(nama: String, sisa: List<String>) {
+        if (mode == RebagMode.SPHP) {
+            hapusSheetLewatScript(nama, sisa)
+            return
+        }
         if (!mintaSid()) return
         sheetsManager.hapusSheet(sidAktif(), nama) { berhasil, pesan ->
             if (berhasil) {
@@ -449,12 +629,75 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun hapusSheetLewatScript(nama: String, sisa: List<String>) {
+        if (!mintaSid()) return
+        val url = urlEdit.text.toString().trim()
+            .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
+        if (!url.startsWith("https://")) {
+            Toast.makeText(this, "Isi URL Web App dulu di Pengaturan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val peta = RebagMode.bacaPetaKeluar(
+            prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null))
+        val keluar = RebagMode.tabKeluarEfektif(RebagMode.SPHP, nama, peta)
+        Thread {
+            try {
+                val body = JSONObject().apply {
+                    put("token", MainActivity.tokenDariPrefs(prefs.getString("tokenWebapp", null)))
+                    put("action", "hapusTab")
+                    put("sheet", nama)
+                    put("sheetKeluar", keluar)
+                    put("spreadsheetId", sidAktif())
+                    put("pengali", RebagMode.pengali(mode))
+                    put("rows", JSONArray())
+                }
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                runOnUiThread {
+                    if (resp.optBoolean("ok")) {
+                        val sisaSekarang = daftarSheetPrefs().filter { it != nama }.ifEmpty { sisa }
+                        val editor = prefs.edit()
+                            .putString(RebagMode.sheetNamesKey(mode), sisaSekarang.joinToString(","))
+                        if (nama == tabAktif()) {
+                            val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
+                                ?: RebagMode.SPHP_TAB
+                            editor.putString(RebagMode.sheetKey(mode), pengganti)
+                            etSheetBaru.setText(pengganti)
+                            if (::etKeluarTab.isInitialized) {
+                                etKeluarTab.setText(keluarTabAktif())
+                            }
+                        }
+                        editor.apply()
+                        hapusEntriKeluar(nama)
+                        pilihSheetList(sisaSekarang)
+                        Toast.makeText(this@SettingsActivity,
+                            "Sheet '$nama' dan '$keluar' dihapus.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@SettingsActivity,
+                            "Gagal: ${resp.optString("error")}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@SettingsActivity,
+                        "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != reqLogin) return
         val email = sheetsManager.akunMasuk()?.email
         akunHint.text = if (email.isNullOrBlank())
-            "Belum login Google. Login hanya diperlukan untuk membuat sheet baru."
+            "Login Google hanya diperlukan untuk manajemen sheet Banpang."
         else "Login sebagai $email"
         val nama = namaTertunda
         val untukBuat = loginUntukBuat
@@ -612,7 +855,9 @@ class SettingsActivity : Activity() {
                 runOnUiThread {
                     if (resp.optBoolean("ok")) {
                         val sheets = resp.optString("sheets", "")
-                        val daftar = sheets.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                        val daftar = filterTabPemasukan(
+                            sheets.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        ).toMutableList()
                         val editor = prefs.edit()
                         editor.putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(","))
                         val current = tabAktif().trim()
@@ -645,6 +890,35 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        fun filterTabPemasukan(daftar: List<String>): List<String> = daftar.filter { n ->
+            val bersih = n.trim()
+            bersih != RebagMode.TAB_KELUAR &&
+                !bersih.endsWith(" - ${RebagMode.TAB_KELUAR}", ignoreCase = true)
+        }
+
+        fun validasiOverride(
+            nama: String, daftarPemasukan: List<String>, daftarKeluar: List<String>,
+            legacy: Boolean = false
+        ): String? {
+            val galat = SheetNameValidator.validasi(nama)
+            if (galat != null) return galat
+            val bersih = nama.trim()
+            if (bersih.equals(RebagMode.TAB_KELUAR, ignoreCase = true)) {
+                if (legacy) return null
+                return "Nama tab pengeluaran tidak boleh '${RebagMode.TAB_KELUAR}'."
+            }
+            if (daftarPemasukan.any { it.equals(bersih, ignoreCase = true) }) {
+                return "Nama tab pengeluaran bentrok dengan tab pemasukan."
+            }
+            if (daftarKeluar.any { it.equals(bersih, ignoreCase = true) }) {
+                return "Nama tab pengeluaran sudah dipakai sheet lain."
+            }
+            if (!bersih.endsWith(" - ${RebagMode.TAB_KELUAR}", ignoreCase = true)) {
+                return "Nama tab pengeluaran harus diakhiri ' - ${RebagMode.TAB_KELUAR}'."
+            }
+            return null
+        }
+
         fun perluMintaIzin(aktif: Boolean, api: Int, granted: Boolean): Boolean =
             aktif && api >= 33 && !granted
 

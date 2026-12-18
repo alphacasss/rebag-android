@@ -1,5 +1,7 @@
 package id.cctv.rebag
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -26,7 +28,7 @@ class ScriptContractTest {
         skrip.forEach { file ->
             val isi = file.readText()
             assertTrue("$file masih memanggil _pastikanTab untuk tab pengeluaran",
-                isi.contains("body.sheet === NAMA_TAB_KELUAR ? null : _pastikanTab"))
+                isi.contains("body.sheet === NAMA_KELUAR_AKTIF ? null"))
             assertTrue("$file tidak punya ringData yang aman untuk tab pengeluaran",
                 isi.contains("var ringData = sh ? _cariRingkasan(sh) : 0"))
         }
@@ -112,6 +114,25 @@ class ScriptContractTest {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("Cari tanggal / lokasi / keterangan"))
         assertTrue(m.contains("filterRows(rows,"))
+    }
+
+    @Test
+    fun draftTersimpanSaatActivityDitutup() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        val mulai = m.indexOf("override fun onPause()")
+        assertTrue("MainActivity tidak punya onPause", mulai >= 0)
+        val selesai = m.indexOf("override fun onResume()", mulai)
+        assertTrue("onResume tidak ditemukan setelah onPause", selesai > mulai)
+        assertTrue("onPause tidak menyimpan draft",
+            m.substring(mulai, selesai).contains("simpanDraft()"))
+    }
+
+    @Test
+    fun antreanMenyimpanSheetKeluar() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("antrean tidak menyimpan sheetKeluar", m.contains("put(\"sheetKeluar\", requestKeluar)"))
+        val w = File(root, "app/src/main/java/id/cctv/rebag/SinkronWorker.kt").readText()
+        assertTrue("retry tidak mengirim sheetKeluar", w.contains("put(\"sheetKeluar\""))
     }
 
     @Test
@@ -311,8 +332,8 @@ class ScriptContractTest {
             "xM[2] = saldoM",
             "xM[3] = saldoM * pengali",
             "SISA (Masuk - Keluar)",
-            "SUM(PENGELUARAN!C5:C100)",
-            "IFERROR(C' + (h + 3) + '-SUM(PENGELUARAN!C5:C100)"
+            "SUM(' + refKeluar + ')",
+            "IFERROR(C' + (h + 3) + '-SUM(' + refKeluar + ')"
         )
         skrip.forEach { file ->
             val isi = file.readText()
@@ -381,6 +402,97 @@ class ScriptContractTest {
             token.forEach { t ->
                 assertTrue("$file tidak mengandung '$t'", isi.contains(t))
             }
+        }
+    }
+
+    @Test
+    fun routingKeluarMendukungNamaPasangan() {
+        val token = listOf(
+            "function _namaTabKeluar(",
+            "function _namaKeluarDariBody(",
+            "function _tabKeluar(",
+            "body.sheetKeluar"
+        )
+        skrip.forEach { file ->
+            val isi = file.readText()
+            token.forEach { t ->
+                assertTrue("$file tidak mengandung '$t'", isi.contains(t))
+            }
+        }
+    }
+
+    @Test
+    fun aliasLegacyKeluarTetapKeTabLama() {
+        skrip.forEach { file ->
+            val isi = file.readText()
+            assertTrue("$file kehilangan alias legacy", isi.contains(
+                "body.sheet === NAMA_TAB_KELUAR) return NAMA_TAB_KELUAR;"))
+            assertFalse("$file masih memakai tab pengeluaran hardcoded", isi.contains(
+                "body.sheet === NAMA_TAB_KELUAR ? null : _pastikanTab"))
+        }
+    }
+
+    @Test
+    fun namaKeluarMencapaiRingkasan() {
+        skrip.forEach { file ->
+            val isi = file.readText()
+            assertTrue("$file tidak meneruskan namaKeluar", isi.contains("namaKeluar"))
+            assertTrue("$file tidak punya referensi dinamis", isi.contains("'!C5:C100"))
+            assertFalse("$file masih memakai referensi tetap",
+                isi.contains("PENGELUARAN!C5:C100"))
+        }
+    }
+
+    @Test
+    fun duaSalinanScriptIdentik() {
+        if (skrip.size < 2) return
+        // checkout git memakai LF, salinan lokal memakai CRLF — bandingkan isi logisnya.
+        assertEquals(
+            skrip[0].readText().lines().joinToString("\n"),
+            skrip[1].readText().lines().joinToString("\n")
+        )
+    }
+
+    private fun cabang(isi: String, awal: String, akhir: String): String {
+        val mulai = isi.indexOf(awal)
+        val selesai = isi.indexOf(akhir, mulai + 1)
+        assertTrue("$awal tidak ditemukan", mulai >= 0)
+        assertTrue("$akhir tidak ditemukan", selesai > mulai)
+        return isi.substring(mulai, selesai)
+    }
+
+    @Test
+    fun buatMembuatPasangan() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'buat'", "aksi === 'edit'")
+            assertTrue("$file cabang buat tidak memakai sheetKeluar",
+                c.contains("body.sheetKeluar"))
+            assertTrue("$file buat tidak mengembalikan sheetKeluar",
+                c.contains("sheetKeluar: "))
+        }
+    }
+
+    @Test
+    fun hapusTabMenghapusPasangan() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'hapusTab'",
+                "if (aksi === 'bersihRingkasan')")
+            assertTrue("$file hapusTab tidak memeriksa jumlah tab",
+                c.contains("getSheets().length"))
+            assertTrue("$file hapusTab tidak memakai sheetKeluar",
+                c.contains("body.sheetKeluar"))
+            assertTrue("$file hapusTab tidak mengembalikan sheetKeluar",
+                c.contains("sheetKeluar: "))
+        }
+    }
+
+    @Test
+    fun guardPasanganTerakhir() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'hapusTab'",
+                "if (aksi === 'bersihRingkasan')")
+            assertTrue("$file tidak punya guard minimal empat tab",
+                c.contains("< 4") || c.contains(">= 4"))
         }
     }
 }

@@ -52,11 +52,15 @@ class DataBaruWorker(
             )
             if (sid.isBlank()) return Result.success()
 
+            val kunciMap = RebagMode.sheetKeluarMapKey(mode)
+            val peta = RebagMode.bacaPetaKeluar(prefs.getString(kunciMap, null))
+            val keluarTab = RebagMode.tabKeluarEfektif(mode, sheet, peta)
             val body = JSONObject().apply {
                 put("token", MainActivity.tokenDariPrefs(
                     prefs.getString("tokenWebapp", null)))
                 put("action", "cekbaru")
                 put("sheet", sheet)
+                if (keluarTab.isNotBlank()) put("sheetKeluar", keluarTab)
                 put("spreadsheetId", sid)
                 put("rows", org.json.JSONArray())
             }.toString()
@@ -77,11 +81,17 @@ class DataBaruWorker(
             val masukSheet = resp.optInt("masuk")
             val keluarSheet = resp.optInt("keluar")
 
-            val masukLokal = prefs.getInt(RebagMode.notifMasukKey(mode), -1)
-            val keluarLokal = prefs.getInt(RebagMode.notifKeluarKey(mode), -1)
+            val perSheet = RebagMode.key(mode) == RebagMode.SPHP &&
+                sheet.trim() != RebagMode.SPHP_TAB
+            val keyM = if (perSheet) RebagMode.notifMasukSheetKey(mode, sheet)
+                else RebagMode.notifMasukKey(mode)
+            val keyK = if (perSheet) RebagMode.notifKeluarSheetKey(mode, sheet)
+                else RebagMode.notifKeluarKey(mode)
+            val masukLokal = prefs.getInt(keyM, -1)
+            val keluarLokal = prefs.getInt(keyK, -1)
             if (masukLokal < 0 || keluarLokal < 0) {
                 MainActivity.simpanBaseline(
-                    applicationContext, mode, masukSheet, keluarSheet
+                    applicationContext, mode, masukSheet, keluarSheet, sheet
                 )
                 return Result.success()
             }
@@ -99,7 +109,7 @@ class DataBaruWorker(
                 }
             }
             MainActivity.simpanBaseline(
-                applicationContext, mode, masukSheet, keluarSheet
+                applicationContext, mode, masukSheet, keluarSheet, sheet
             )
             Result.success()
         } catch (e: Exception) {
