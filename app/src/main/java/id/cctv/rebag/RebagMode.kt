@@ -96,6 +96,17 @@ object RebagMode {
             ?: if (nama == SPHP_TAB) TAB_KELUAR else "$nama - $TAB_KELUAR"
     }
 
+    fun kunciLegacyKeSheet(mode: String, sheet: String): Map<String, String> {
+        val k = key(mode)
+        if (k != SPHP || sheet.trim() == SPHP_TAB) return emptyMap()
+        return mapOf(
+            rowsKey(k) to rowsSheetKey(k, sheet),
+            draftKey(k) to draftSheetKey(k, sheet),
+            notifMasukKey(k) to notifMasukSheetKey(k, sheet),
+            notifKeluarKey(k) to notifKeluarSheetKey(k, sheet)
+        )
+    }
+
     fun petaKeluarDengan(
         peta: Map<String, String>, sheet: String, keluar: String
     ): String {

@@ -42,4 +42,9 @@ class SettingsActivityTest {
         assertNull(SettingsActivity.validasiOverride(
             "B - PENGELUARAN", listOf("B"), emptyList()))
     }
+
+    @Test fun overrideLegacyDiterimaUntukSheetDefault() {
+        assertNull(SettingsActivity.validasiOverride(
+            "PENGELUARAN", listOf("REBAG SPHP"), emptyList(), legacy = true))
+    }
 }

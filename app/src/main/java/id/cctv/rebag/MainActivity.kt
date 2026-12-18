@@ -864,6 +864,11 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        simpanDraft()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         val sheet = tabPemasukanAktif()

@@ -117,6 +117,17 @@ class ScriptContractTest {
     }
 
     @Test
+    fun draftTersimpanSaatActivityDitutup() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        val mulai = m.indexOf("override fun onPause()")
+        assertTrue("MainActivity tidak punya onPause", mulai >= 0)
+        val selesai = m.indexOf("override fun onResume()", mulai)
+        assertTrue("onResume tidak ditemukan setelah onPause", selesai > mulai)
+        assertTrue("onPause tidak menyimpan draft",
+            m.substring(mulai, selesai).contains("simpanDraft()"))
+    }
+
+    @Test
     fun antreanMenyimpanSheetKeluar() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue("antrean tidak menyimpan sheetKeluar", m.contains("put(\"sheetKeluar\", requestKeluar)"))

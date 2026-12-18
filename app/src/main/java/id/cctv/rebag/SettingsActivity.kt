@@ -356,8 +356,10 @@ class SettingsActivity : Activity() {
                         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
                     val peta = RebagMode.bacaPetaKeluar(
                         prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null))
+                    val legacy = lamaSphp == RebagMode.SPHP_TAB &&
+                        namaKeluar.equals(RebagMode.TAB_KELUAR, ignoreCase = true)
                     val galatK = validasiOverride(namaKeluar, daftarMasuk,
-                        peta.values.filter { it != keluarTabAktif() })
+                        peta.values.filter { it != keluarTabAktif() }, legacy)
                     if (galatK != null) {
                         Toast.makeText(this, galatK, Toast.LENGTH_SHORT).show()
                         return
@@ -366,6 +368,16 @@ class SettingsActivity : Activity() {
                 }
             }
             if (namaSphp != lamaSphp) {
+                RebagMode.kunciLegacyKeSheet(RebagMode.SPHP, namaSphp)
+                    .forEach { (dari, ke) ->
+                        if (dari.startsWith("notif_")) {
+                            val nilai = prefs.getInt(dari, -1)
+                            if (nilai >= 0) prefs.edit().putInt(ke, nilai).apply()
+                        } else {
+                            val nilai = prefs.getString(dari, null)
+                            if (nilai != null) prefs.edit().putString(ke, nilai).apply()
+                        }
+                    }
                 val peta = RebagMode.bacaPetaKeluar(
                     prefs.getString(RebagMode.sheetKeluarMapKey(RebagMode.SPHP), null))
                     .toMutableMap()
@@ -885,12 +897,14 @@ class SettingsActivity : Activity() {
         }
 
         fun validasiOverride(
-            nama: String, daftarPemasukan: List<String>, daftarKeluar: List<String>
+            nama: String, daftarPemasukan: List<String>, daftarKeluar: List<String>,
+            legacy: Boolean = false
         ): String? {
             val galat = SheetNameValidator.validasi(nama)
             if (galat != null) return galat
             val bersih = nama.trim()
             if (bersih.equals(RebagMode.TAB_KELUAR, ignoreCase = true)) {
+                if (legacy) return null
                 return "Nama tab pengeluaran tidak boleh '${RebagMode.TAB_KELUAR}'."
             }
             if (daftarPemasukan.any { it.equals(bersih, ignoreCase = true) }) {

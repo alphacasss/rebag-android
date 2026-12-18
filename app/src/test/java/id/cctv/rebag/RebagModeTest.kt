@@ -138,4 +138,17 @@ class RebagModeTest {
         val json = RebagMode.petaKeluarDengan(emptyMap(), "A", "A - PENGELUARAN")
         assertEquals("A - PENGELUARAN", JSONObject(json).getString("A"))
     }
+
+    @Test fun kunciLegacyKeSheetMemindahDataLokal() {
+        val peta = RebagMode.kunciLegacyKeSheet("sphp", "REBAG SPHP 2")
+        assertEquals("rows_sphp::REBAG SPHP 2", peta["rows_sphp"])
+        assertEquals("draft_sphp::REBAG SPHP 2", peta["draft_sphp"])
+        assertEquals("notif_masuk_sphp::REBAG SPHP 2", peta["notif_masuk_sphp"])
+        assertEquals("notif_keluar_sphp::REBAG SPHP 2", peta["notif_keluar_sphp"])
+    }
+
+    @Test fun kunciLegacyKeSheetTidakBerlakuUntukBanpang() {
+        assertTrue(RebagMode.kunciLegacyKeSheet("banpang", "BARU").isEmpty())
+        assertTrue(RebagMode.kunciLegacyKeSheet("sphp", "REBAG SPHP").isEmpty())
+    }
 }
