@@ -450,6 +450,7 @@ class SettingsActivity : Activity() {
         if (!daftar.contains(nama)) daftar.add(0, nama)
         prefs.edit().putString(RebagMode.sheetNamesKey(mode), daftar.joinToString(",")).apply()
         etSheetBaru.setText(nama)
+        setResult(RESULT_OK, Intent().putExtra("sheetAktif", nama))
         Toast.makeText(this, R.string.simpan_selesai, Toast.LENGTH_SHORT).show()
         finish()
     }

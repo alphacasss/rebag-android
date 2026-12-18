@@ -117,6 +117,20 @@ class ScriptContractTest {
     }
 
     @Test
+    fun pindahSheetMemuatUlangDataSecaraEksplisit() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue("Settings tidak mengirim hasil sheet aktif",
+            s.contains("setResult(RESULT_OK, Intent().putExtra(\"sheetAktif\""))
+        assertTrue("MainActivity tidak membuka Settings untuk hasil",
+            m.contains("SettingsActivity::class.java), reqSettings"))
+        assertTrue("MainActivity tidak menangani hasil sheet aktif",
+            m.contains("requestCode == reqSettings"))
+        assertTrue("MainActivity tidak memuat ulang dari hasil",
+            m.contains("muatUlangSheet("))
+    }
+
+    @Test
     fun draftTersimpanSaatActivityDitutup() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         val mulai = m.indexOf("override fun onPause()")

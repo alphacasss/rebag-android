@@ -79,6 +79,7 @@ class MainActivity : Activity() {
     private lateinit var keluarRingkasLayout: LinearLayout
     private lateinit var keluarRingkasCard: LinearLayout
     private val reqImpor = 880
+    private val reqSettings = 881
 
     companion object {
         private const val URL_WEB_APP =
@@ -583,7 +584,8 @@ class MainActivity : Activity() {
             background = Ui.pressable(0x33FFFFFF.toInt(), 8f, 0x88FFFFFF.toInt())
             minimumHeight = dp(this@MainActivity, 40f)
             setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                startActivityForResult(
+                    Intent(this@MainActivity, SettingsActivity::class.java), reqSettings)
             }
         })
         root.addView(header, LinearLayout.LayoutParams(
@@ -873,8 +875,13 @@ class MainActivity : Activity() {
         super.onResume()
         val sheet = tabPemasukanAktif()
         val lama = sheetTerakhir
+        if (lama != null && sheetBerubah(lama, sheet)) muatUlangSheet()
+        else sheetTerakhir = sheet
+    }
+
+    private fun muatUlangSheet() {
+        val sheet = tabPemasukanAktif()
         sheetTerakhir = sheet
-        if (lama == null || !sheetBerubah(lama, sheet)) return
         rows = muatRows()
         muatDraft()
         refresh()
@@ -1822,6 +1829,11 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == reqSettings) {
+            if (resultCode == RESULT_OK &&
+                !data?.getStringExtra("sheetAktif").isNullOrBlank()) muatUlangSheet()
+            return
+        }
         if (requestCode != reqImpor || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         try {
