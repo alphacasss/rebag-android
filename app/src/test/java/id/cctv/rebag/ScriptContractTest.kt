@@ -117,6 +117,14 @@ class ScriptContractTest {
     }
 
     @Test
+    fun antreanMenyimpanSheetKeluar() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("antrean tidak menyimpan sheetKeluar", m.contains("put(\"sheetKeluar\", requestKeluar)"))
+        val w = File(root, "app/src/main/java/id/cctv/rebag/SinkronWorker.kt").readText()
+        assertTrue("retry tidak mengirim sheetKeluar", w.contains("put(\"sheetKeluar\""))
+    }
+
+    @Test
     fun sinkronWorkerOtomatis() {
         val w = File(root, "app/src/main/java/id/cctv/rebag/SinkronWorker.kt")
         assertTrue("Worker tidak ada", w.exists())

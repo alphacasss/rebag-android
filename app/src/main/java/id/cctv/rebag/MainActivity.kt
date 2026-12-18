@@ -1787,6 +1787,7 @@ class MainActivity : Activity() {
                             .put("rows", data)
                             .put("extra", extra ?: JSONObject())
                             .put("sheet", requestSheet)
+                            .put("sheetKeluar", requestKeluar)
                             .put("sid", sid)
                             .put("url", url)
                             .put("token", tokenDariPrefs(prefs.getString("tokenWebapp", null)))

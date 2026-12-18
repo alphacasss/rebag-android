@@ -49,6 +49,8 @@ class SinkronWorker(
         val body = JSONObject().apply {
             put("token", token(item))
             put("sheet", item.optString("sheet"))
+            val keluar = item.optString("sheetKeluar")
+            if (keluar.isNotBlank()) put("sheetKeluar", keluar)
             put("spreadsheetId", item.optString("sid"))
             put("pengali", item.optInt("pengali"))
             put("action", item.optString("action"))
