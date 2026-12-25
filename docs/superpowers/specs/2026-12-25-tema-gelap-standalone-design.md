@@ -29,6 +29,9 @@
   `Ui.rapikanCheckBox()` untuk semua CheckBox; input pencarian `MainActivity`
   juga memakai `Ui.input`. Header memakai `Ui.ON_ACCENT` dan tombol Pengaturan
   memakai latar translusen yang sesuai tema.
+- Checkbox "Mode gelap" langsung menyimpan preferensi dan memanggil
+  `recreate()` saat diubah (tanpa menunggu tombol Simpan), sehingga tema
+  berganti seketika; MainActivity ikut recreate saat kembali dari Pengaturan.
 
 ### Mode standalone
 - `UpdateManager.cek` berhenti dengan pesan bila standalone aktif; tombol

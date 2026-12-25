@@ -105,6 +105,14 @@ class ScriptContractTest {
         assertTrue("Settings masih memakai EditText mentah", !s.contains("EditText(this)"))
         assertTrue("Checkbox Settings belum mengikuti tema",
             s.contains("Ui.rapikanCheckBox("))
+        val awalTema = s.indexOf("temaGelapCheck = CheckBox(this)")
+        val akhirTema = s.indexOf("cardNotif.addView(temaGelapCheck)", awalTema)
+        assertTrue("Blok checkbox mode gelap tidak ditemukan",
+            awalTema >= 0 && akhirTema > awalTema)
+        val blokTema = s.substring(awalTema, akhirTema)
+        assertTrue("Toggle mode gelap harus langsung menerapkan tema",
+            blokTema.contains("setOnCheckedChangeListener") &&
+                blokTema.contains("recreate()"))
     }
 
     @Test

@@ -178,6 +178,12 @@ class SettingsActivity : Activity() {
             textSize = 13f
             isChecked = prefs.getBoolean("tema_gelap", false)
             setPadding(0, dp(this@SettingsActivity, 8f), 0, 0)
+            setOnCheckedChangeListener { _, checked ->
+                if (prefs.getBoolean("tema_gelap", false) != checked) {
+                    prefs.edit().putBoolean("tema_gelap", checked).apply()
+                    recreate()
+                }
+            }
         }
         cardNotif.addView(temaGelapCheck)
         root.addView(cardNotif)
