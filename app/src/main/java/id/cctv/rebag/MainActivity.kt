@@ -6,7 +6,6 @@ import android.app.DatePickerDialog
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -48,6 +47,8 @@ class MainActivity : Activity() {
     private var rentangSampai = hariIni()
     private var mode = RebagMode.BANPANG
     private var sheetTerakhir: String? = null
+    private var gelapTerakhir: Boolean? = null
+    private var standaloneTerakhir: Boolean? = null
     private lateinit var btnBanpang: Button
     private lateinit var btnSphp: Button
 
@@ -654,10 +655,13 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val gelap = getSharedPreferences("rebag", Context.MODE_PRIVATE)
-            .getBoolean("tema_gelap", false)
+        val awalPrefs = getSharedPreferences("rebag", Context.MODE_PRIVATE)
+        val gelap = awalPrefs.getBoolean("tema_gelap", false)
         Ui.terapkanTema(gelap)
-        setTheme(android.R.style.Theme_Material_Light_NoActionBar)
+        gelapTerakhir = gelap
+        standaloneTerakhir = awalPrefs.getBoolean("standalone", false)
+        setTheme(if (gelap) android.R.style.Theme_Material_NoActionBar
+        else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         title = "Rebag Harian"
         mode = RebagMode.key(prefs.getString("mode", RebagMode.BANPANG))
@@ -692,21 +696,25 @@ class MainActivity : Activity() {
         judul.addView(TextView(this).apply {
             text = "REBAG HARIAN"
             textSize = 18f
-            setTextColor(Color.WHITE)
+            setTextColor(Ui.ON_ACCENT)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         judul.addView(TextView(this).apply {
             text = "Input harian • sinkron ke Google Sheet"
             textSize = 10f
-            setTextColor(0xFFD1FAE5.toInt())
+            setTextColor(Ui.ON_ACCENT)
+            alpha = 0.85f
         })
         header.addView(judul)
         header.addView(Button(this).apply {
             text = "Pengaturan"
             isAllCaps = false
             textSize = 11f
-            setTextColor(Color.WHITE)
-            background = Ui.pressable(0x33FFFFFF.toInt(), 8f, 0x88FFFFFF.toInt())
+            setTextColor(Ui.ON_ACCENT)
+            background = Ui.pressable(
+                (if (gelap) 0x33000000 else 0x33FFFFFF).toInt(), 8f,
+                (if (gelap) 0x66000000 else 0x88FFFFFF).toInt()
+            )
             minimumHeight = dp(this@MainActivity, 40f)
             setOnClickListener {
                 startActivityForResult(
@@ -961,9 +969,9 @@ class MainActivity : Activity() {
         val daftar = Ui.card(this)
         daftar.addView(Ui.title(this, "DATA REBAG HARIAN"))
         daftar.addView(Ui.hint(this, "Ketuk baris untuk edit • tombol Hapus menghapus data"))
-        cariEdit = EditText(this).apply {
+        cariEdit = Ui.input(this).apply {
             hint = "Cari tanggal / lokasi / keterangan"
-            setSingleLine(true)
+            isSingleLine = true
             textSize = 13f
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) { refresh() }
@@ -1039,6 +1047,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val temaBerubah = gelapTerakhir != null &&
+            gelapTerakhir != prefs.getBoolean("tema_gelap", false)
+        val standaloneBerubah = standaloneTerakhir != null &&
+            standaloneTerakhir != modeStandalone()
+        if (temaBerubah || standaloneBerubah) {
+            recreate()
+            return
+        }
         val sheet = tabPemasukanAktif()
         val lama = sheetTerakhir
         if (lama != null && sheetBerubah(lama, sheet)) muatUlangSheet()
@@ -1139,12 +1155,12 @@ class MainActivity : Activity() {
             if (banpangAktif) Ui.ACCENT else Ui.SURFACE, 10f,
             if (banpangAktif) null else Ui.ACCENT
         )
-        btnBanpang.setTextColor(if (banpangAktif) Color.WHITE else Ui.ACCENT_DARK)
+        btnBanpang.setTextColor(if (banpangAktif) Ui.ON_ACCENT else Ui.ACCENT_DARK)
         btnSphp.background = Ui.pressable(
             if (banpangAktif) Ui.SURFACE else Ui.ACCENT, 10f,
             if (banpangAktif) Ui.ACCENT else null
         )
-        btnSphp.setTextColor(if (banpangAktif) Ui.ACCENT_DARK else Color.WHITE)
+        btnSphp.setTextColor(if (banpangAktif) Ui.ACCENT_DARK else Ui.ON_ACCENT)
         val sphpAktif = !banpangAktif
         if (::pengeluaranCard.isInitialized) {
             pengeluaranCard.visibility = if (sphpAktif) View.VISIBLE else View.GONE
@@ -1534,7 +1550,7 @@ class MainActivity : Activity() {
                     isAllCaps = false
                     textSize = 12f
                     gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-                    setTextColor(if (dipilih) Color.WHITE else Ui.TEXT)
+                    setTextColor(if (dipilih) Ui.ON_ACCENT else Ui.TEXT)
                     background = Ui.pressable(
                         if (dipilih) Ui.ACCENT else Ui.SURFACE, 10f,
                         if (dipilih) null else Ui.LINE
@@ -1881,6 +1897,10 @@ class MainActivity : Activity() {
                 hitung()
                 perbaruiBaseline()
                 statusText.text = "Baris diubah. Menyinkron ke sheet..."
+                if (modeStandalone()) {
+                    statusText.text = "Perubahan tersimpan di data lokal (mode standalone)."
+                    return@setPositiveButton
+                }
                 val tabEdit = tabUntukBaris(
                     baru, mode, tabPemasukanAktif(), tabKeluarAktif())
                 post("edit", JSONArray(),
@@ -1911,7 +1931,8 @@ class MainActivity : Activity() {
     private fun konfirmasiHapus(index: Int) {
         AlertDialog.Builder(this)
             .setTitle("Hapus baris")
-            .setMessage("Hapus baris ini juga dari sheet?")
+            .setMessage(if (modeStandalone()) "Hapus baris ini dari data lokal?"
+            else "Hapus baris ini juga dari sheet?")
             .setPositiveButton("Hapus") { _, _ ->
                 val b = rows.optJSONArray(index)
                 if (b != null) {
@@ -1923,6 +1944,10 @@ class MainActivity : Activity() {
                     refresh()
                     hitung()
                     perbaruiBaseline()
+                    if (modeStandalone()) {
+                        statusText.text = "Baris dihapus dari data lokal (mode standalone)."
+                        return@setPositiveButton
+                    }
                     post("hapus", JSONArray().put(b), ekstraTab(tabHapus)) { resp, _ ->
                         if (!resp.optBoolean("ok")) {
                             statusText.text = pesanGagal(resp.optString("error"))
@@ -2047,6 +2072,10 @@ class MainActivity : Activity() {
     }
 
     private fun retryAntrean() {
+        if (modeStandalone()) {
+            statusText.text = "Mode standalone: antrean tidak dikirim ke sheet."
+            return
+        }
         val modeIni = RebagMode.key(mode)
         val antrean = antreanMode(modeIni)
         if (antrean.length() == 0) {
@@ -2415,7 +2444,11 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Hapus Rentang Tanggal")
-            .setMessage("Hapus $jumlah baris bertanggal $rentangDari sampai " +
+            .setMessage(if (modeStandalone())
+                "Hapus $jumlah baris bertanggal $rentangDari sampai " +
+                    "$rentangSampai dari data lokal?\n\n" +
+                    "Tindakan ini tidak dapat dibatalkan."
+            else "Hapus $jumlah baris bertanggal $rentangDari sampai " +
                 "$rentangSampai dari data lokal dan Google Sheet?\n\n" +
                 "Tindakan ini tidak dapat dibatalkan.")
             .setPositiveButton("Hapus") { _, _ -> jalankanHapusRentang() }
@@ -2476,7 +2509,9 @@ class MainActivity : Activity() {
     private fun hapusSemua() {
         AlertDialog.Builder(this)
             .setTitle("Hapus Semua Data")
-            .setMessage("Yakin ingin menghapus semua baris data yang tersimpan di Google Sheet dan penyimpanan lokal?\n\nIni bukan tindakan yang dapat dibatalkan.")
+            .setMessage(if (modeStandalone())
+                "Yakin ingin menghapus semua baris data yang tersimpan di penyimpanan lokal?\n\nIni bukan tindakan yang dapat dibatalkan."
+            else "Yakin ingin menghapus semua baris data yang tersimpan di Google Sheet dan penyimpanan lokal?\n\nIni bukan tindakan yang dapat dibatalkan.")
             .setPositiveButton("Hapus Semua") { _, _ ->
                 val backup = dataExcel()
                 if (!simpanKeDownload(backup.first,
@@ -2493,6 +2528,11 @@ class MainActivity : Activity() {
                 refresh()
                 hitung()
                 perbaruiBaseline()
+                Toast.makeText(this, "Data dihapus.", Toast.LENGTH_SHORT).show()
+                if (modeStandalone()) {
+                    statusText.text = "Data lokal dihapus (mode standalone)."
+                    return@setPositiveButton
+                }
                 statusText.text = "Backup tersimpan. Data lokal dihapus. Menghapus dari sheet..."
                 val (bagianMasuk, bagianKeluar) =
                     pisahBarisPerTab(

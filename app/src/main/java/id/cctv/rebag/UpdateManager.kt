@@ -81,6 +81,12 @@ class UpdateManager(private val activity: Activity) {
     }
 
     fun cek(manual: Boolean, selesai: (() -> Unit)? = null) {
+        if (prefs.getBoolean("standalone", false)) {
+            if (manual) Toast.makeText(activity,
+                "Mode standalone: cek update nonaktif.", Toast.LENGTH_SHORT).show()
+            selesai?.invoke()
+            return
+        }
         val url = urlUpdate()
         if (url.isBlank()) {
             if (manual) Toast.makeText(activity, "Isi URL Web App atau GitHub repo di Pengaturan dulu.", Toast.LENGTH_SHORT).show()

@@ -52,7 +52,8 @@ class SettingsActivity : Activity() {
         val gelap = getSharedPreferences("rebag", Context.MODE_PRIVATE)
             .getBoolean("tema_gelap", false)
         Ui.terapkanTema(gelap)
-        setTheme(android.R.style.Theme_Material_Light_NoActionBar)
+        setTheme(if (gelap) android.R.style.Theme_Material_NoActionBar
+        else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         title = "Pengaturan"
         sheetsManager = SheetsManager(this)
@@ -74,7 +75,7 @@ class SettingsActivity : Activity() {
             addView(Ui.hint(context, "URL Web App Apps Script yang berakhir /exec"))
         }
 
-        urlEdit = EditText(this).apply {
+        urlEdit = Ui.input(this).apply {
             hint = "https://script.google.com/macros/s/.../exec"
             setText(prefs.getString("url", "")?.takeIf { it.isNotBlank() }
                 ?: "https://script.google.com/macros/s/AKfycbxjOFDff84XTZWwwjoLyYuA-2aqQruuxdf8AdlVd4OhMgCYRlIrBGKsvzigCQ2k44lk/exec")
@@ -84,7 +85,7 @@ class SettingsActivity : Activity() {
         card.addView(urlEdit)
 
         card.addView(Ui.label(this, "Token Web App"))
-        tokenEdit = EditText(this).apply {
+        tokenEdit = Ui.input(this).apply {
             hint = "bebas"
             setText(prefs.getString("tokenWebapp", "bebas") ?: "bebas")
             setSingleLine(true)
@@ -95,17 +96,18 @@ class SettingsActivity : Activity() {
             "Isi sama dengan TOKEN di Apps Script. Biarkan 'bebas' bila script masih memakai '***'."))
 
         card.addView(Ui.label(this, "ID Spreadsheet Banpang (file lama)"))
-        sidBanpangEdit = EditText(this).apply {
+        sidBanpangEdit = Ui.input(this).apply {
             setText(prefs.getString(RebagMode.sidKey(RebagMode.BANPANG), null)
                 ?: SheetTemplate.SPREADSHEET_ID)
             setSingleLine(true)
             textSize = 14f
             isEnabled = false
+            setTextColor(Ui.MUTED)
         }
         card.addView(sidBanpangEdit)
         card.addView(Ui.hint(this, "Banpang selalu memakai file bawaan. Hanya SPHP yang bisa diganti."))
         card.addView(Ui.label(this, "Link/ID Sheet SPHP"))
-        sidSphpEdit = EditText(this).apply {
+        sidSphpEdit = Ui.input(this).apply {
             hint = "https://docs.google.com/spreadsheets/d/.../edit"
             setText(prefs.getString(RebagMode.sidKey(RebagMode.SPHP), null)
                 ?: SheetTemplate.SPREADSHEET_ID_SPHP)
@@ -117,7 +119,7 @@ class SettingsActivity : Activity() {
         card.addView(Ui.hint(this, "Tempel link sheet Anda. Sheet baru harus di-share ke email pemilik script."))
 
         card.addView(Ui.label(this, "URL Update (opsional)"))
-        updateEdit = EditText(this).apply {
+        updateEdit = Ui.input(this).apply {
             hint = "Kosongkan untuk memakai URL Web App + ?update=1"
             setText(prefs.getString("updateUrl", "") ?: "")
             setSingleLine(true)
@@ -127,6 +129,7 @@ class SettingsActivity : Activity() {
         card.addView(Ui.hint(this, "Isi manual kalau manifest update di hosting lain."))
 
         autoCheck = CheckBox(this).apply {
+            Ui.rapikanCheckBox(this)
             text = "Cek update otomatis saat aplikasi dibuka"
             textSize = 13f
             isChecked = prefs.getBoolean("autoUpdate", true)
@@ -140,6 +143,7 @@ class SettingsActivity : Activity() {
             addView(Ui.title(context, "NOTIFIKASI DATA BARU"))
         }
         notifAktif = CheckBox(this).apply {
+            Ui.rapikanCheckBox(this)
             text = "Notifikasi data baru aktif"
             textSize = 13f
             isChecked = prefs.getBoolean("notif_aktif", true)
@@ -159,6 +163,7 @@ class SettingsActivity : Activity() {
             else if (intervalTersimpan == 60) 2 else 0)
         cardNotif.addView(intervalSpn)
         standaloneCheck = CheckBox(this).apply {
+            Ui.rapikanCheckBox(this)
             text = "Mode standalone (tanpa Apps Script)"
             textSize = 13f
             isChecked = prefs.getBoolean("standalone", false)
@@ -168,6 +173,7 @@ class SettingsActivity : Activity() {
         cardNotif.addView(Ui.hint(this,
             "Mode standalone memakai data lokal saja: tanpa Tarik Data, kirim ke sheet, notifikasi, dan cek update."))
         temaGelapCheck = CheckBox(this).apply {
+            Ui.rapikanCheckBox(this)
             text = "Mode gelap"
             textSize = 13f
             isChecked = prefs.getBoolean("tema_gelap", false)
@@ -180,7 +186,7 @@ class SettingsActivity : Activity() {
         val cardSheet = Ui.card(this).apply { addView(Ui.title(context, "MANAJEMEN SHEET")) }
         cardSheet.addView(Ui.label(this, "Mode aktif: ${RebagMode.label(mode)}"))
         cardSheet.addView(Ui.label(this, "Nama tab Banpang"))
-        tabBanpangEdit = EditText(this).apply {
+        tabBanpangEdit = Ui.input(this).apply {
             setText(prefs.getString(RebagMode.sheetKey(RebagMode.BANPANG), null)
                 ?: RebagMode.sheetAwal(RebagMode.BANPANG,
                     prefs.getString("sheetName", "REBAG HARIAN")))
@@ -189,7 +195,7 @@ class SettingsActivity : Activity() {
         }
         cardSheet.addView(tabBanpangEdit)
         cardSheet.addView(Ui.label(this, "Nama tab SPHP"))
-        tabSphpEdit = EditText(this).apply {
+        tabSphpEdit = Ui.input(this).apply {
             setText(prefs.getString(RebagMode.sheetKey(RebagMode.SPHP), null)
                 ?: RebagMode.SPHP_TAB)
             setSingleLine(true)
@@ -197,7 +203,7 @@ class SettingsActivity : Activity() {
         }
         cardSheet.addView(tabSphpEdit)
         cardSheet.addView(Ui.row(this, Ui.button(this, "Login Google", false) {
-            startActivityForResult(sheetsManager.intentLogin(), reqLogin)
+            mulaiLogin()
         }))
         val emailAkun = sheetsManager.akunMasuk()?.email
         akunHint = Ui.hint(this,
@@ -218,7 +224,7 @@ class SettingsActivity : Activity() {
         sheetSpn.setSelection(daftar.indexOf(tabAktif()).coerceAtLeast(0))
         cardSheet.addView(sheetSpn)
         cardSheet.addView(Ui.label(this, "Nama sheet baru"))
-        etSheetBaru = EditText(this).apply {
+        etSheetBaru = Ui.input(this).apply {
             setText(tabAktif())
             setSingleLine(true)
             textSize = 14f
@@ -226,7 +232,7 @@ class SettingsActivity : Activity() {
         cardSheet.addView(etSheetBaru)
         if (mode == RebagMode.SPHP) {
             cardSheet.addView(Ui.label(this, "Nama tab pengeluaran"))
-            etKeluarTab = EditText(this).apply {
+            etKeluarTab = Ui.input(this).apply {
                 setText(keluarTabAktif())
                 setSingleLine(true)
                 textSize = 14f
@@ -325,6 +331,20 @@ class SettingsActivity : Activity() {
         editor.apply()
     }
 
+    private fun modeStandalone(): Boolean = prefs.getBoolean("standalone", false)
+
+    private fun tolakStandalone(): Boolean {
+        if (!modeStandalone()) return false
+        Toast.makeText(this,
+            "Mode standalone: aksi sheet/online dinonaktifkan.", Toast.LENGTH_SHORT).show()
+        return true
+    }
+
+    private fun mulaiLogin() {
+        if (tolakStandalone()) return
+        startActivityForResult(sheetsManager.intentLogin(), reqLogin)
+    }
+
     private fun sidAktif(): String = SheetsManager.idSheet(
         mode, prefs.getString(RebagMode.sidKey(mode), SheetTemplate.SPREADSHEET_ID_SPHP),
         SheetTemplate.SPREADSHEET_ID
@@ -338,7 +358,9 @@ class SettingsActivity : Activity() {
 
     private fun simpan() {
         val url = urlEdit.text.toString().trim()
-        if (!url.startsWith("https://")) {
+        val standaloneBaru = standaloneCheck.isChecked
+        val standaloneLama = prefs.getBoolean("standalone", false)
+        if (!standaloneBaru && !url.startsWith("https://")) {
             Toast.makeText(this, "URL Web App harus https://", Toast.LENGTH_SHORT).show()
             return
         }
@@ -407,7 +429,7 @@ class SettingsActivity : Activity() {
             .putString("updateUrl", updateEdit.text.toString().trim())
             .putBoolean("autoUpdate", autoCheck.isChecked)
             .putBoolean("notif_aktif", baruAktif)
-            .putBoolean("standalone", standaloneCheck.isChecked)
+            .putBoolean("standalone", standaloneBaru)
             .putBoolean("tema_gelap", temaGelapCheck.isChecked)
             .putInt("notif_interval", baruInterval)
             .putString(RebagMode.sidKey(RebagMode.BANPANG), sidBanpangEdit.text.toString().trim())
@@ -421,7 +443,11 @@ class SettingsActivity : Activity() {
             .putString(RebagMode.sheetKey(RebagMode.SPHP),
                 tabSphpEdit.text.toString().trim().ifBlank { RebagMode.SPHP_TAB })
             .apply()
-        if (notifikasiBerubah(lamaAktif, lamaInterval, baruAktif, baruInterval)) {
+        val notifBerubah = notifikasiBerubah(
+            lamaAktif, lamaInterval, baruAktif, baruInterval)
+        if (standaloneBaru) {
+            DataBaruWorker.batalkan(this)
+        } else if (notifBerubah || standaloneLama) {
             if (baruAktif) DataBaruWorker.jadwalkanUlang(this)
             else DataBaruWorker.batalkan(this)
             if (perluMintaIzin(baruAktif, Build.VERSION.SDK_INT,
@@ -462,6 +488,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheetBaru() {
+        if (tolakStandalone()) return
         val nama = etSheetBaru.text.toString().trim()
         val galat = if (mode == RebagMode.SPHP)
             SheetNameValidator.validasiNamaPemasukan(nama)
@@ -492,6 +519,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheetLewatScript(nama: String) {
+        if (tolakStandalone()) return
         if (!mintaSid()) return
         val url = urlEdit.text.toString().trim()
             .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
@@ -552,6 +580,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheetLewatApi(nama: String) {
+        if (tolakStandalone()) return
         if (!mintaSid()) return
         sheetsManager.buatSheet(sidAktif(), nama, RebagMode.pengali(mode)) { berhasil, pesan ->
             if (berhasil) {
@@ -575,6 +604,7 @@ class SettingsActivity : Activity() {
         daftarTabPrefs().split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun konfirmasiHapusSheet() {
+        if (tolakStandalone()) return
         val nama = sheetSpn.selectedItem as? String
         if (nama.isNullOrBlank()) {
             Toast.makeText(this, "Pilih sheet yang akan dihapus dulu.", Toast.LENGTH_SHORT).show()
@@ -611,6 +641,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun jalankanHapusSheet(nama: String, sisa: List<String>) {
+        if (tolakStandalone()) return
         if (mode == RebagMode.SPHP) {
             hapusSheetLewatScript(nama, sisa)
             return
@@ -639,6 +670,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun hapusSheetLewatScript(nama: String, sisa: List<String>) {
+        if (tolakStandalone()) return
         if (!mintaSid()) return
         val url = urlEdit.text.toString().trim()
             .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
@@ -728,6 +760,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun buatSheet(nama: String) {
+        if (tolakStandalone()) return
         if (!mintaSid()) return
         val url = urlEdit.text.toString().trim()
             .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }
@@ -777,6 +810,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun konfirmasiMigrasi() {
+        if (tolakStandalone()) return
         if (mode != RebagMode.SPHP) {
             Toast.makeText(this, "Pemisahan pengeluaran hanya untuk mode Rebag SPHP.",
                 Toast.LENGTH_SHORT).show()
@@ -840,6 +874,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun syncSheetList() {
+        if (tolakStandalone()) return
         if (!mintaSid()) return
         val url = urlEdit.text.toString().trim()
             .ifEmpty { prefs.getString("url", "")?.trim().orEmpty() }

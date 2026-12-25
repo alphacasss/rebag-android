@@ -88,6 +88,26 @@ class ScriptContractTest {
     }
 
     @Test
+    fun temaGelapDiterapkanPenuh() {
+        val u = File(root, "app/src/main/java/id/cctv/rebag/Ui.kt").readText()
+        assertTrue("Ui tidak punya warna teks di atas aksen", u.contains("ON_ACCENT"))
+        assertTrue("Ui tidak punya helper checkbox", u.contains("fun rapikanCheckBox("))
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("MainActivity tidak memilih tema gelap Android",
+            m.contains("Theme_Material_NoActionBar"))
+        assertTrue("MainActivity tidak recreate saat tema berubah",
+            m.contains("gelapTerakhir"))
+        assertTrue("MainActivity masih memakai Color.WHITE hardcoded",
+            !m.contains("Color.WHITE"))
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue("Settings tidak memilih tema gelap Android",
+            s.contains("Theme_Material_NoActionBar"))
+        assertTrue("Settings masih memakai EditText mentah", !s.contains("EditText(this)"))
+        assertTrue("Checkbox Settings belum mengikuti tema",
+            s.contains("Ui.rapikanCheckBox("))
+    }
+
+    @Test
     fun kelolaAntreanUi() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         assertTrue(m.contains("\"BELUM TERKIRIM\""))
@@ -220,6 +240,39 @@ class ScriptContractTest {
         assertTrue(w.contains("standalone"))
         val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
         assertTrue(s.contains("standalone"))
+    }
+
+    @Test
+    fun standaloneMematikanSemuaJaringan() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        val awalRetry = m.indexOf("private fun retryAntrean()")
+        val akhirRetry = m.indexOf("private fun kirimUlangItem(", awalRetry)
+        assertTrue("retryAntrean tidak ditemukan",
+            awalRetry >= 0 && akhirRetry > awalRetry)
+        assertTrue("Retry antrean tidak dicek standalone",
+            m.substring(awalRetry, akhirRetry).contains("modeStandalone()"))
+        val awalResume = m.indexOf("override fun onResume()")
+        val akhirResume = m.indexOf("private fun muatUlangSheet()", awalResume)
+        assertTrue("onResume tidak ditemukan",
+            awalResume >= 0 && akhirResume > awalResume)
+        assertTrue("MainActivity tidak recreate saat standalone berubah",
+            m.substring(awalResume, akhirResume).contains("standaloneTerakhir"))
+        val u = File(root, "app/src/main/java/id/cctv/rebag/UpdateManager.kt").readText()
+        assertTrue("UpdateManager tidak mematikan cek update saat standalone",
+            u.contains("\"standalone\", false"))
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        assertTrue("Settings tidak punya guard standalone",
+            s.contains("private fun tolakStandalone()"))
+        val jumlah = Regex("if \\(tolakStandalone\\(\\)\\) return").findAll(s).count()
+        assertTrue("Aksi jaringan Settings belum diblokir standalone (hanya $jumlah)",
+            jumlah >= 5)
+        val awalSimpan = s.indexOf("private fun simpan()")
+        val akhirSimpan = s.indexOf("private fun simpanSheetAktif(", awalSimpan)
+        assertTrue("simpan() tidak ditemukan",
+            awalSimpan >= 0 && akhirSimpan > awalSimpan)
+        assertTrue("Simpan pengaturan tidak melonggarkan URL saat standalone",
+            s.substring(awalSimpan, akhirSimpan)
+                .contains("!standaloneBaru && !url.startsWith"))
     }
 
     @Test

@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -32,6 +33,7 @@ object Ui {
     var LINE = 0xFFE2E8F0.toInt()
     var DANGER = 0xFFDC2626.toInt()
     var DANGER_LIGHT = 0xFFFEF2F2.toInt()
+    var ON_ACCENT = 0xFFFFFFFF.toInt()
 
     fun terapkanTema(gelap: Boolean) {
         PRIMARY = if (gelap) 0xFF93C5FD.toInt() else 0xFF1F3A5F.toInt()
@@ -45,6 +47,12 @@ object Ui {
         LINE = if (gelap) 0xFF334155.toInt() else 0xFFE2E8F0.toInt()
         DANGER = if (gelap) 0xFFF87171.toInt() else 0xFFDC2626.toInt()
         DANGER_LIGHT = if (gelap) 0xFF7F1D1D.toInt() else 0xFFFEF2F2.toInt()
+        ON_ACCENT = if (gelap) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+    }
+
+    fun rapikanCheckBox(cb: CheckBox) {
+        cb.setTextColor(TEXT)
+        cb.buttonTintList = ColorStateList.valueOf(ACCENT)
     }
 
     fun rounded(color: Int, radius: Float = 14f, stroke: Int? = null): GradientDrawable =
@@ -117,7 +125,7 @@ object Ui {
             isAllCaps = false
             textSize = 13f
             minHeight = dp(ctx, 48f)
-            setTextColor(if (primary) SURFACE else ACCENT_DARK)
+            setTextColor(if (primary) ON_ACCENT else ACCENT_DARK)
             background = pressable(
                 if (primary) ACCENT else SURFACE, 10f,
                 if (primary) null else ACCENT
