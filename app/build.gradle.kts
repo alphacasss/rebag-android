@@ -18,8 +18,8 @@ android {
         applicationId = "id.cctv.rebag"
         minSdk = 24
         targetSdk = 34
-        versionCode = 42
-        versionName = "42.0"
+        versionCode = 43
+        versionName = "43.0"
         // Mendukung vector drawable untuk launcher icon
         vectorDrawables.useSupportLibrary = true
     }

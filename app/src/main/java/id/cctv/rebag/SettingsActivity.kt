@@ -319,6 +319,12 @@ class SettingsActivity : Activity() {
         tulisPetaKeluar(peta)
     }
 
+    private fun hapusDataLokalSheet(nama: String, aktif: Boolean) {
+        val editor = prefs.edit()
+        kunciLokalSheet(mode, nama, aktif).forEach { editor.remove(it) }
+        editor.apply()
+    }
+
     private fun sidAktif(): String = SheetsManager.idSheet(
         mode, prefs.getString(RebagMode.sidKey(mode), SheetTemplate.SPREADSHEET_ID_SPHP),
         SheetTemplate.SPREADSHEET_ID
@@ -612,16 +618,18 @@ class SettingsActivity : Activity() {
         if (!mintaSid()) return
         sheetsManager.hapusSheet(sidAktif(), nama) { berhasil, pesan ->
             if (berhasil) {
+                val aktifDihapus = nama == tabAktif()
                 val sisaSekarang = daftarSheetPrefs().filter { it != nama }.ifEmpty { sisa }
                 val editor = prefs.edit()
                     .putString(RebagMode.sheetNamesKey(mode), sisaSekarang.joinToString(","))
-                if (nama == tabAktif()) {
+                if (aktifDihapus) {
                     val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
                         ?: RebagMode.sheetAwal(mode, "REBAG HARIAN")
                     editor.putString(RebagMode.sheetKey(mode), pengganti)
                     etSheetBaru.setText(pengganti)
                 }
                 editor.apply()
+                hapusDataLokalSheet(nama, aktifDihapus)
                 pilihSheetList(sisaSekarang)
                 Toast.makeText(this@SettingsActivity, "Sheet '$nama' dihapus.", Toast.LENGTH_SHORT).show()
             } else {
@@ -662,10 +670,11 @@ class SettingsActivity : Activity() {
                 val resp = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 runOnUiThread {
                     if (resp.optBoolean("ok")) {
+                        val aktifDihapus = nama == tabAktif()
                         val sisaSekarang = daftarSheetPrefs().filter { it != nama }.ifEmpty { sisa }
                         val editor = prefs.edit()
                             .putString(RebagMode.sheetNamesKey(mode), sisaSekarang.joinToString(","))
-                        if (nama == tabAktif()) {
+                        if (aktifDihapus) {
                             val pengganti = SheetsManager.sheetPengganti(nama, daftarSheetPrefs())
                                 ?: RebagMode.SPHP_TAB
                             editor.putString(RebagMode.sheetKey(mode), pengganti)
@@ -675,6 +684,7 @@ class SettingsActivity : Activity() {
                             }
                         }
                         editor.apply()
+                        hapusDataLokalSheet(nama, aktifDihapus)
                         hapusEntriKeluar(nama)
                         pilihSheetList(sisaSekarang)
                         Toast.makeText(this@SettingsActivity,
@@ -891,6 +901,26 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        fun kunciLokalSheet(mode: String, sheet: String, aktif: Boolean = true): List<String> {
+            val k = RebagMode.key(mode)
+            if (k == RebagMode.SPHP) {
+                val nama = sheet.trim()
+                return if (nama == RebagMode.SPHP_TAB) listOf(
+                    RebagMode.rowsKey(k), RebagMode.draftKey(k),
+                    RebagMode.notifMasukKey(k), RebagMode.notifKeluarKey(k)
+                ) else listOf(
+                    RebagMode.rowsSheetKey(k, nama), RebagMode.draftSheetKey(k, nama),
+                    RebagMode.notifMasukSheetKey(k, nama),
+                    RebagMode.notifKeluarSheetKey(k, nama)
+                )
+            }
+            if (!aktif) return emptyList()
+            return listOf(
+                RebagMode.rowsKey(k), RebagMode.draftKey(k),
+                RebagMode.notifMasukKey(k), RebagMode.notifKeluarKey(k)
+            )
+        }
+
         fun filterTabPemasukan(daftar: List<String>): List<String> = daftar.filter { n ->
             val bersih = n.trim()
             bersih != RebagMode.TAB_KELUAR &&

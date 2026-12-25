@@ -134,21 +134,24 @@ function doPost(e) {
     // Hapus tab tanpa membuat/format tab yang akan dihapus.
     if (aksi === 'hapusTab') {
       var namaHapus = body.sheet || body.namaTab || '';
-      var shHapus = ss.getSheetByName(namaHapus);
-      if (!shHapus) return _out({ ok: false, error: 'Tab tidak ditemukan: ' + namaHapus });
       var namaHapusKeluar = body.sheetKeluar ? String(body.sheetKeluar).trim() : '';
+      var shHapus = namaHapus ? ss.getSheetByName(namaHapus) : null;
       var shHapusKeluar = namaHapusKeluar ? ss.getSheetByName(namaHapusKeluar) : null;
-      if (namaHapusKeluar && !shHapusKeluar) {
-        return _out({ ok: false,
-          error: 'Tab pengeluaran tidak ditemukan: ' + namaHapusKeluar });
+      // Idempoten: bila satu/kedua tab sudah terhapus (mis. retry setelah
+      // sebagian berhasil), anggap selesai tanpa error.
+      if (!shHapus && !shHapusKeluar) {
+        return _out({ ok: true, action: 'hapusTab', sheet: namaHapus,
+          sheetKeluar: namaHapusKeluar, sudahTerhapus: true });
       }
-      var jumlahHapus = namaHapusKeluar ? 2 : 1;
-      if (ss.getSheets().length - jumlahHapus < 1 ||
-          (namaHapusKeluar && ss.getSheets().length < 4)) {
+      var jumlahHapus = (shHapus ? 1 : 0) + (shHapusKeluar ? 1 : 0);
+      var minimalSisa = namaHapusKeluar ? 2 : 1;
+      if (ss.getSheets().length - jumlahHapus < minimalSisa) {
         return _out({ ok: false,
-          error: 'Tidak bisa menghapus pasangan sheet terakhir.' });
+          error: namaHapusKeluar
+            ? 'Tidak bisa menghapus pasangan sheet terakhir.'
+            : 'Tidak bisa menghapus satu-satunya sheet.' });
       }
-      ss.deleteSheet(shHapus);
+      if (shHapus) ss.deleteSheet(shHapus);
       if (shHapusKeluar) ss.deleteSheet(shHapusKeluar);
       return _out({ ok: true, action: 'hapusTab', sheet: namaHapus,
         sheetKeluar: namaHapusKeluar });

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
 /** Menjaga kedua salinan Apps Script tetap sinkron dan memuat kontrak tab pengeluaran. */
 class ScriptContractTest {
@@ -197,7 +198,8 @@ class ScriptContractTest {
         assertTrue(m.contains("\"Impor File\""))
         assertTrue(m.contains("Intent.ACTION_OPEN_DOCUMENT"))
         assertTrue(m.contains("DataImporter.xlsx("))
-        assertTrue(m.contains("DataImporter.csv("))
+        assertTrue(m.contains("DataImporter.csvHasil("))
+        assertTrue(m.contains("pasanganImpor("))
     }
 
     @Test
@@ -481,11 +483,22 @@ class ScriptContractTest {
     @Test
     fun duaSalinanScriptIdentik() {
         if (skrip.size < 2) return
-        // checkout git memakai LF, salinan lokal memakai CRLF — bandingkan isi logisnya.
+        // Samakan akhir baris dulu (checkout git bisa LF, salinan lokal CRLF),
+        // lalu bandingkan hash byte SHA-256 supaya isi benar-benar identik.
         assertEquals(
-            skrip[0].readText().lines().joinToString("\n"),
-            skrip[1].readText().lines().joinToString("\n")
+            "Kedua salinan TanpaToken.gs harus identik (SHA-256)",
+            sha256(skrip[0]), sha256(skrip[1])
         )
+    }
+
+    private fun sha256(file: File): String {
+        val isi = file.readText(Charsets.UTF_8)
+            .replace("\r\n", "\n").replace('\r', '\n')
+        return MessageDigest.getInstance("SHA-256")
+            .digest(isi.toByteArray(Charsets.UTF_8))
+            .joinToString("") { b ->
+                (b.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
     }
 
     private fun cabang(isi: String, awal: String, akhir: String): String {
@@ -526,8 +539,52 @@ class ScriptContractTest {
         skrip.forEach { file ->
             val c = cabang(file.readText(), "aksi === 'hapusTab'",
                 "if (aksi === 'bersihRingkasan')")
-            assertTrue("$file tidak punya guard minimal empat tab",
-                c.contains("< 4") || c.contains(">= 4"))
+            assertTrue("$file tidak punya guard sisa minimal dua tab pasangan",
+                c.contains("minimalSisa = namaHapusKeluar ? 2 : 1"))
         }
+    }
+
+    @Test
+    fun hapusTabIdempoten() {
+        skrip.forEach { file ->
+            val c = cabang(file.readText(), "aksi === 'hapusTab'",
+                "if (aksi === 'bersihRingkasan')")
+            assertTrue("$file hapusTab gagal bila kedua tab sudah terhapus",
+                c.contains("!shHapus && !shHapusKeluar"))
+            assertTrue("$file hapusTab tidak menghitung tab yang masih ada",
+                c.contains("(shHapus ? 1 : 0) + (shHapusKeluar ? 1 : 0)"))
+        }
+    }
+
+    @Test
+    fun hapusSheetMembersihkanDataLokal() {
+        val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
+        val awal = s.indexOf("private fun jalankanHapusSheet(")
+        val tengah = s.indexOf("private fun hapusSheetLewatScript(", awal)
+        val akhir = s.indexOf("override fun onActivityResult", tengah)
+        assertTrue("jalankanHapusSheet tidak ditemukan", awal >= 0)
+        assertTrue("hapusSheetLewatScript tidak ditemukan", tengah > awal)
+        assertTrue("onActivityResult tidak ditemukan", akhir > tengah)
+        assertTrue("hapus sheet Banpang tidak membersihkan data lokal",
+            s.substring(awal, tengah).contains("hapusDataLokalSheet("))
+        assertTrue("hapus sheet SPHP tidak membersihkan data lokal",
+            s.substring(tengah, akhir).contains("hapusDataLokalSheet("))
+        assertTrue("helper hapusDataLokalSheet tidak ada",
+            s.contains("private fun hapusDataLokalSheet("))
+    }
+
+    @Test
+    fun resetKalkulatorSaatPindahSheetDanMode() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        val awalMuat = m.indexOf("private fun muatUlangSheet()")
+        val akhirMuat = m.indexOf("override fun onNewIntent", awalMuat)
+        val awalMode = m.indexOf("private fun gantiMode(")
+        val akhirMode = m.indexOf("private fun updateModeUi", awalMode)
+        assertTrue("muatUlangSheet tidak ditemukan", awalMuat >= 0 && akhirMuat > awalMuat)
+        assertTrue("gantiMode tidak ditemukan", awalMode >= 0 && akhirMode > awalMode)
+        assertTrue("pilihan kalkulator tidak direset saat ganti sheet",
+            m.substring(awalMuat, akhirMuat).contains("resetKalkulator()"))
+        assertTrue("pilihan kalkulator tidak direset saat ganti mode",
+            m.substring(awalMode, akhirMode).contains("resetKalkulator()"))
     }
 }

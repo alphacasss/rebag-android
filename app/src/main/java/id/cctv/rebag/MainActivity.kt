@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private var rows = JSONArray()
     private var tanggal = hariIni()
     private var tanggalKeluar = hariIni()
+    private var rentangDari = hariIni()
+    private var rentangSampai = hariIni()
     private var mode = RebagMode.BANPANG
     private var sheetTerakhir: String? = null
     private lateinit var btnBanpang: Button
@@ -63,6 +65,8 @@ class MainActivity : Activity() {
     private lateinit var barisStatSphpLayout: LinearLayout
     private lateinit var tanggalButton: Button
     private lateinit var tanggalKeluarButton: Button
+    private lateinit var rentangDariButton: Button
+    private lateinit var rentangSampaiButton: Button
     private lateinit var simpanRebagButton: Button
     private lateinit var totalEdit: EditText
     private lateinit var koliEdit: EditText
@@ -171,6 +175,49 @@ class MainActivity : Activity() {
             return if (xlsx) listOf(kunciSphp, RebagMode.rowsKey(RebagMode.BANPANG))
             else if (RebagMode.key(mode) == RebagMode.SPHP) listOf(kunciSphp)
             else listOf(RebagMode.rowsKey(RebagMode.BANPANG))
+        }
+
+        fun pasanganImpor(
+            mode: String, xlsx: Boolean, sheet: String,
+            sphp: String, banpang: String
+        ): List<Pair<String, String>> {
+            val kunci = kunciImpor(mode, xlsx, sheet)
+            return if (xlsx) listOf(kunci[0] to sphp, kunci[1] to banpang)
+            else listOf(
+                kunci[0] to if (RebagMode.key(mode) == RebagMode.SPHP) sphp else banpang
+            )
+        }
+
+        fun tanggalUrut(teks: String): Int? {
+            val t = teks.trim()
+            val m = Regex("""^(\d{1,2})-(\d{1,2})-(\d{4})$""").find(t) ?: return null
+            val hari = m.groupValues[1].toInt()
+            val bulan = m.groupValues[2].toInt()
+            val tahun = m.groupValues[3].toInt()
+            if (bulan !in 1..12 || hari !in 1..31) return null
+            return tahun * 10000 + bulan * 100 + hari
+        }
+
+        fun hapusRentangTanggal(
+            rows: JSONArray, mulai: String, akhir: String, mode: String
+        ): Pair<JSONArray, JSONArray> {
+            val sisa = JSONArray()
+            val terhapus = JSONArray()
+            val a = tanggalUrut(mulai)
+            val b = tanggalUrut(akhir)
+            if (a == null || b == null) {
+                for (i in 0 until rows.length()) rows.optJSONArray(i)?.let { sisa.put(it) }
+                return sisa to terhapus
+            }
+            val lo = minOf(a, b)
+            val hi = maxOf(a, b)
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val t = tanggalUrut(r.optString(1))
+                if (t != null && t in lo..hi) terhapus.put(r) else sisa.put(r)
+            }
+            rehitungSaldo(sisa, mode)
+            return sisa to terhapus
         }
 
         fun tokenDariPrefs(tersimpan: String?): String =
@@ -886,6 +933,19 @@ class MainActivity : Activity() {
             },
             Ui.button(this, "Ekspor CSV", false) { eksporCsv() }
         ))
+        clearData.addView(Ui.title(this, "HAPUS PER RENTANG TANGGAL"))
+        clearData.addView(Ui.row(this,
+            Ui.button(this, "Dari: $rentangDari", false) { pilihTanggalRentang(true) }
+                .also { rentangDariButton = it },
+            Ui.button(this, "Sampai: $rentangSampai", false) { pilihTanggalRentang(false) }
+                .also { rentangSampaiButton = it }
+        ))
+        clearData.addView(Ui.row(this,
+            Ui.button(this, "Hapus Rentang Tanggal", true) { hapusRentang() }.apply {
+                setTextColor(Ui.DANGER)
+                background = Ui.pressable(Ui.DANGER_LIGHT, 10f, Ui.DANGER)
+            }
+        ))
         clearData.addView(Ui.row(this,
             Ui.button(this, "Ekspor Excel", false) { eksporExcel() }
         ))
@@ -988,12 +1048,18 @@ class MainActivity : Activity() {
     private fun muatUlangSheet() {
         val sheet = tabPemasukanAktif()
         sheetTerakhir = sheet
+        resetKalkulator()
         rows = muatRows()
         muatDraft()
         refresh()
         hitung()
         perbaruiBaseline()
         statusText.text = "Sheet '$sheet' dimuat."
+    }
+
+    private fun resetKalkulator() {
+        kalkulatorDipilih.clear()
+        kalkulatorEntri.clear()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -1057,6 +1123,7 @@ class MainActivity : Activity() {
         simpanDraft()
         mode = next
         sheetTerakhir = tabPemasukanAktif()
+        resetKalkulator()
         prefs.edit().putString("mode", mode).apply()
         rows = muatRows()
         muatDraft()
@@ -2149,10 +2216,9 @@ class MainActivity : Activity() {
             val hasil = if (dariXlsx)
                 DataImporter.xlsx(isi)
             else
-                DataImporter.HasilImpor(
-                    DataImporter.csv(String(isi, Charsets.UTF_8), RebagMode.key(mode)),
-                    JSONArray()
-                )
+                DataImporter.csvHasil(String(isi, Charsets.UTF_8), RebagMode.key(mode))
+            val jumlahCsv = if (RebagMode.key(mode) == RebagMode.BANPANG)
+                hasil.banpang.length() else hasil.sphp.length()
             AlertDialog.Builder(this)
                 .setTitle("Impor data")
                 .setMessage(if (dariXlsx)
@@ -2160,12 +2226,13 @@ class MainActivity : Activity() {
                         "dan ${hasil.banpang.length()} baris Banpang?"
                 else
                     "Timpa data ${RebagMode.label(RebagMode.key(mode))} lokal " +
-                        "dengan ${hasil.sphp.length()} baris?")
+                        "dengan $jumlahCsv baris?")
                 .setPositiveButton("Impor") { _, _ ->
-                    val kunci = kunciImpor(mode, dariXlsx, tabPemasukanAktif())
-                    val nilai = listOf(hasil.sphp.toString(), hasil.banpang.toString())
                     val editor = prefs.edit()
-                    kunci.forEachIndexed { i, k -> editor.putString(k, nilai[i]) }
+                    pasanganImpor(
+                        mode, dariXlsx, tabPemasukanAktif(),
+                        hasil.sphp.toString(), hasil.banpang.toString()
+                    ).forEach { (k, v) -> editor.putString(k, v) }
                     editor.apply()
                     rows = muatRows()
                     refresh()
@@ -2309,6 +2376,100 @@ class MainActivity : Activity() {
             statusText.text = "CSV siap dibagikan."
         } catch (e: Exception) {
             statusText.text = "Gagal membuat CSV: ${e.message}"
+        }
+    }
+
+    private fun pilihTanggalRentang(awal: Boolean) {
+        val nilai = if (awal) rentangDari else rentangSampai
+        val cal = Calendar.getInstance()
+        try {
+            val p = nilai.split("-").map { it.toInt() }
+            cal.set(p[2], p[1] - 1, p[0])
+        } catch (_: Exception) {}
+        DatePickerDialog(
+            this, { _, y, m, d ->
+                val tgl = "%02d-%02d-%04d".format(d, m + 1, y)
+                if (awal) {
+                    rentangDari = tgl
+                    rentangDariButton.text = "Dari: $tgl"
+                } else {
+                    rentangSampai = tgl
+                    rentangSampaiButton.text = "Sampai: $tgl"
+                }
+            },
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    private fun hapusRentang() {
+        if (tanggalUrut(rentangDari) == null || tanggalUrut(rentangSampai) == null) {
+            statusText.text = "Format tanggal tidak valid."
+            return
+        }
+        val (_, terhapus) = hapusRentangTanggal(
+            JSONArray(rows.toString()), rentangDari, rentangSampai, mode)
+        val jumlah = terhapus.length()
+        if (jumlah == 0) {
+            statusText.text = "Tidak ada baris pada rentang tanggal itu."
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Hapus Rentang Tanggal")
+            .setMessage("Hapus $jumlah baris bertanggal $rentangDari sampai " +
+                "$rentangSampai dari data lokal dan Google Sheet?\n\n" +
+                "Tindakan ini tidak dapat dibatalkan.")
+            .setPositiveButton("Hapus") { _, _ -> jalankanHapusRentang() }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun jalankanHapusRentang() {
+        val (sisa, terhapus) = hapusRentangTanggal(rows, rentangDari, rentangSampai, mode)
+        rows = sisa
+        prefs.edit().putString(rowsKeyAktif(), rows.toString()).apply()
+        refresh()
+        hitung()
+        perbaruiBaseline()
+        val jumlah = terhapus.length()
+        if (modeStandalone()) {
+            statusText.text = "$jumlah baris dihapus dari data lokal."
+            return
+        }
+        val (bagianMasuk, bagianKeluar) = pisahBarisPerTab(
+            terhapus, mode, tabPemasukanAktif(), tabKeluarAktif())
+        statusText.text = "Menghapus $jumlah baris dari sheet..."
+        hapusBagianSheet(bagianMasuk, tabPemasukanAktif()) { nMasuk ->
+            if (nMasuk < 0) return@hapusBagianSheet
+            hapusBagianSheet(bagianKeluar, tabKeluarAktif()) { nKeluar ->
+                if (nKeluar < 0) return@hapusBagianSheet
+                val totalSheet = nMasuk + nKeluar
+                if (rows.length() == 0) {
+                    statusText.text = "$jumlah baris dihapus ($totalSheet dari sheet)."
+                    return@hapusBagianSheet
+                }
+                post("setSaldo", JSONArray(),
+                    ekstraSetSaldo(tabPemasukanAktif(), totalSebelumnya(),
+                        RebagMode.pengali(mode))
+                ) { respS, _ ->
+                    statusText.text = if (respS.optBoolean("ok"))
+                        "$jumlah baris dihapus ($totalSheet dari sheet)."
+                    else "$jumlah baris dihapus lokal. " +
+                        pesanGagal(respS.optString("error"))
+                }
+            }
+        }
+    }
+
+    private fun hapusBagianSheet(bagian: JSONArray, tab: String, selesai: (Int) -> Unit) {
+        if (bagian.length() == 0) {
+            selesai(0)
+            return
+        }
+        post("hapus", bagian, ekstraTab(tab)) { resp, _ ->
+            if (!resp.optBoolean("ok")) {
+                statusText.text = pesanGagal(resp.optString("error"))
+                selesai(-1)
+            } else selesai(resp.optInt("count", bagian.length()))
         }
     }
 

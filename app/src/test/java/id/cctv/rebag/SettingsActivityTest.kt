@@ -47,4 +47,26 @@ class SettingsActivityTest {
         assertNull(SettingsActivity.validasiOverride(
             "PENGELUARAN", listOf("REBAG SPHP"), emptyList(), legacy = true))
     }
+
+    @Test fun kunciLokalSheetSphpPerSheetDanDefault() {
+        assertEquals(
+            listOf("rows_sphp::BARU", "draft_sphp::BARU",
+                "notif_masuk_sphp::BARU", "notif_keluar_sphp::BARU"),
+            SettingsActivity.kunciLokalSheet("sphp", "BARU", true)
+        )
+        assertEquals(
+            listOf("rows_sphp", "draft_sphp",
+                "notif_masuk_sphp", "notif_keluar_sphp"),
+            SettingsActivity.kunciLokalSheet("sphp", "REBAG SPHP", true)
+        )
+    }
+
+    @Test fun kunciLokalSheetBanpangHanyaSaatSheetAktif() {
+        assertTrue(SettingsActivity.kunciLokalSheet("banpang", "LAIN", false).isEmpty())
+        assertEquals(
+            listOf("rows_banpang", "draft_banpang",
+                "notif_masuk_banpang", "notif_keluar_banpang"),
+            SettingsActivity.kunciLokalSheet("banpang", "REBAG HARIAN", true)
+        )
+    }
 }

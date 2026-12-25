@@ -19,6 +19,13 @@ object DataImporter {
         return hasil
     }
 
+    fun csvHasil(teks: String, mode: String): HasilImpor {
+        val rows = csv(teks, mode)
+        return if (RebagMode.key(mode) == RebagMode.SPHP)
+            HasilImpor(rows, JSONArray())
+        else HasilImpor(JSONArray(), rows)
+    }
+
     fun xlsx(data: ByteArray): HasilImpor {
         val sheet = LinkedHashMap<String, String>()
         ZipInputStream(ByteArrayInputStream(data)).use { zip ->

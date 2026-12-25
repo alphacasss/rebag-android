@@ -468,6 +468,54 @@ class MainActivityTest {
             MainActivity.kunciImpor("sphp", true, "BARU"))
     }
 
+    @Test fun pasanganImporCsvBanpangMemakaiBarisBanpang() {
+        assertEquals(listOf("rows_banpang" to "[banpang]"),
+            MainActivity.pasanganImpor("banpang", false, "BARU", "[sphp]", "[banpang]"))
+        assertEquals(listOf("rows_sphp::BARU" to "[sphp]"),
+            MainActivity.pasanganImpor("sphp", false, "BARU", "[sphp]", "[]"))
+        assertEquals(
+            listOf("rows_sphp::BARU" to "[sphp]", "rows_banpang" to "[banpang]"),
+            MainActivity.pasanganImpor("sphp", true, "BARU", "[sphp]", "[banpang]"))
+    }
+
+    @Test fun hapusRentangTanggalMenghapusInklusifDanMenghitungUlangSaldo() {
+        val rows = JSONArray()
+            .put(JSONArray().put(1).put("09-12-2026").put(10).put(50)
+                .put(10).put(50).put("A01.1.1").put(0).put(""))
+            .put(JSONArray().put(2).put("10-12-2026").put(15).put(75)
+                .put(5).put(25).put("A01.1.1").put(0).put(""))
+            .put(JSONArray().put(3).put("11-12-2026").put(20).put(100)
+                .put(5).put(25).put("A01.1.1").put(0).put(""))
+        val (sisa, terhapus) = MainActivity.hapusRentangTanggal(
+            rows, "10-12-2026", "11-12-2026", "sphp")
+        assertEquals(1, sisa.length())
+        assertEquals(2, terhapus.length())
+        assertEquals("09-12-2026", sisa.getJSONArray(0).getString(1))
+        assertEquals("10", sisa.getJSONArray(0).getString(2))
+        // Rentang terbalik tetap inklusif
+        val (sisa2, terhapus2) = MainActivity.hapusRentangTanggal(
+            rows, "11-12-2026", "10-12-2026", "sphp")
+        assertEquals(1, sisa2.length())
+        assertEquals(2, terhapus2.length())
+    }
+
+    @Test fun hapusRentangTanggalMengabaikanTanggalKosongAtauInvalid() {
+        val rows = JSONArray()
+            .put(JSONArray().put(1).put("").put(5).put(50)
+                .put(5).put(50).put("A01.1.1").put(0).put(""))
+            .put(JSONArray().put(2).put("09-12-2026").put(10).put(100)
+                .put(5).put(50).put("A01.1.1").put(0).put(""))
+        val (sisa, terhapus) = MainActivity.hapusRentangTanggal(
+            rows, "09-12-2026", "09-12-2026", "banpang")
+        assertEquals(1, sisa.length())
+        assertEquals(1, terhapus.length())
+        assertEquals("", sisa.getJSONArray(0).getString(1))
+        val (sisaInvalid, terhapusInvalid) = MainActivity.hapusRentangTanggal(
+            rows, "x", "09-12-2026", "banpang")
+        assertEquals(2, sisaInvalid.length())
+        assertEquals(0, terhapusInvalid.length())
+    }
+
     @Test fun totalTanggalTerpilihMenjumlahKoliDanKuantum() {
         val rekap = listOf(
             MainActivity.RekapTanggal("09-12-2026", 15.0, 3.0, 60.0),

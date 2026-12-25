@@ -15,6 +15,19 @@ class DataImporterTest {
         assertEquals("drat, kutip \"x\"", rows.getJSONArray(0).optString(8))
     }
 
+    @Test fun csvBanpangMasukKeHasilBanpang() {
+        val csv = "No,Tanggal,Total Hasil Rebag,Kuantum,Koli Masuk,Kuantum Masuk," +
+            "Lokasi Tumpukan,Beras Keluar,Keterangan\n" +
+            "1,09-12-2026,7,70,7,70,B01.1.1,0,\n"
+        val sphp = DataImporter.csvHasil(csv, "sphp")
+        assertEquals(1, sphp.sphp.length())
+        assertEquals(0, sphp.banpang.length())
+        val banpang = DataImporter.csvHasil(csv, "banpang")
+        assertEquals(0, banpang.sphp.length())
+        assertEquals(1, banpang.banpang.length())
+        assertEquals("B01.1.1", banpang.banpang.getJSONArray(0).optString(6))
+    }
+
     @Test fun xlsxMembacaKetigaSheet() {
         val sphp = JSONArray().apply {
             put(JSONArray().put("1").put("09-12-2026").put("10").put("50")
