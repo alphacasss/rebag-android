@@ -467,4 +467,79 @@ class MainActivityTest {
         assertEquals(listOf("rows_sphp::BARU", "rows_banpang"),
             MainActivity.kunciImpor("sphp", true, "BARU"))
     }
+
+    @Test fun totalTanggalTerpilihMenjumlahKoliDanKuantum() {
+        val rekap = listOf(
+            MainActivity.RekapTanggal("09-12-2026", 15.0, 3.0, 60.0),
+            MainActivity.RekapTanggal("10-12-2026", 2.0, 0.0, 10.0)
+        )
+        val semua = MainActivity.totalTanggalTerpilih(
+            rekap, setOf("09-12-2026", "10-12-2026"))
+        assertEquals(14.0, semua.first, 0.0)
+        assertEquals(70.0, semua.second, 0.0)
+        val satu = MainActivity.totalTanggalTerpilih(rekap, setOf("10-12-2026"))
+        assertEquals(2.0, satu.first, 0.0)
+        assertEquals(10.0, satu.second, 0.0)
+        assertEquals(0.0, MainActivity.totalTanggalTerpilih(rekap, emptySet()).first, 0.0)
+    }
+
+    @Test fun totalTambahanKoliPerMode() {
+        val entri = listOf(
+            MainActivity.TambahKoli("09-12-2026", 10.0),
+            MainActivity.TambahKoli("10-12-2026", 5.0),
+            MainActivity.TambahKoli("09-12-2026", 2.0),
+            MainActivity.TambahKoli("11-12-2026", 0.0)
+        )
+        val sphp = MainActivity.totalTambahanKoli(entri, "sphp")
+        assertEquals(17.0, sphp.first, 0.0)
+        assertEquals(85.0, sphp.second, 0.0)
+        val banpang = MainActivity.totalTambahanKoli(entri, "banpang")
+        assertEquals(17.0, banpang.first, 0.0)
+        assertEquals(170.0, banpang.second, 0.0)
+    }
+
+    @Test fun kuantumBarisPerModeDanKeluar() {
+        assertEquals(50.0, MainActivity.kuantumBaris("sphp", 10.0, 0.0), 0.0)
+        assertEquals(-15.0, MainActivity.kuantumBaris("sphp", 0.0, 3.0), 0.0)
+        assertEquals(20.0, MainActivity.kuantumBaris("banpang", 2.0, 0.0), 0.0)
+    }
+
+    @Test fun teksNilaiBarisMenampilkanKuantum() {
+        assertEquals("Koli 10 • Kuantum 50 kg • Total 10",
+            MainActivity.teksNilaiBaris("sphp", 10.0, 0.0, 10.0))
+        assertEquals("Keluar 3 • Kuantum -15 kg • Total 7",
+            MainActivity.teksNilaiBaris("sphp", 0.0, 3.0, 7.0))
+        assertEquals("Koli 2 • Kuantum 20 kg • Total 2",
+            MainActivity.teksNilaiBaris("banpang", 2.0, 0.0, 2.0))
+    }
+
+    @Test fun tambahBarisKalkulatorSaldoBerjalanDanLewatiNol() {
+        val rows = JSONArray().put(JSONArray().put("1").put("08-12-2026")
+            .put("10").put("50").put("10").put("50").put("A01.1.1").put("0").put(""))
+        val entri = listOf(
+            MainActivity.TambahKoli("09-12-2026", 10.0),
+            MainActivity.TambahKoli("09-12-2026", 0.0),
+            MainActivity.TambahKoli("10-12-2026", 5.0)
+        )
+        val baru = MainActivity.tambahBarisKalkulator(
+            rows, "sphp", entri, "B02.1.1", "REBAG SPHP", "PENGELUARAN")
+        assertEquals(2, baru.length())
+        assertEquals(3, rows.length())
+        val b1 = baru.getJSONArray(0)
+        assertEquals("2", b1.getString(0))
+        assertEquals("09-12-2026", b1.getString(1))
+        assertEquals("20", b1.getString(2))
+        assertEquals("100", b1.getString(3))
+        assertEquals("10", b1.getString(4))
+        assertEquals("50", b1.getString(5))
+        assertEquals("B02.1.1", b1.getString(6))
+        assertEquals("0", b1.getString(7))
+        val b2 = baru.getJSONArray(1)
+        assertEquals("3", b2.getString(0))
+        assertEquals("10-12-2026", b2.getString(1))
+        assertEquals("25", b2.getString(2))
+        assertEquals("125", b2.getString(3))
+        assertEquals("5", b2.getString(4))
+        assertEquals("25", b2.getString(5))
+    }
 }

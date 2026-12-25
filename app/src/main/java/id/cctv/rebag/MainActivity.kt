@@ -78,8 +78,20 @@ class MainActivity : Activity() {
     private lateinit var daftarKeluarCard: LinearLayout
     private lateinit var keluarRingkasLayout: LinearLayout
     private lateinit var keluarRingkasCard: LinearLayout
+    private lateinit var kalkulatorPilihLayout: LinearLayout
+    private lateinit var kalkulatorTotalText: TextView
+    private lateinit var kalkulatorEntriLayout: LinearLayout
+    private lateinit var kalkulatorTotalTambahanText: TextView
+    private val kalkulatorDipilih = linkedSetOf<String>()
+    private val kalkulatorEntri = ArrayList<TambahKoli>()
     private val reqImpor = 880
     private val reqSettings = 881
+
+    data class RekapTanggal(
+        val tanggal: String, val masuk: Double, val keluar: Double, val kuantum: Double
+    )
+
+    data class TambahKoli(val tanggal: String, val koli: Double)
 
     companion object {
         private const val URL_WEB_APP =
@@ -363,9 +375,75 @@ class MainActivity : Activity() {
             return hasil.values.toList()
         }
 
-        data class RekapTanggal(
-            val tanggal: String, val masuk: Double, val keluar: Double, val kuantum: Double
-        )
+        fun totalTanggalTerpilih(
+            rekap: List<RekapTanggal>, dipilih: Set<String>
+        ): Pair<Double, Double> {
+            var koli = 0.0
+            var kuantum = 0.0
+            for (r in rekap) {
+                if (r.tanggal !in dipilih) continue
+                koli += r.masuk - r.keluar
+                kuantum += r.kuantum
+            }
+            return koli to kuantum
+        }
+
+        fun totalTambahanKoli(
+            entri: List<TambahKoli>, mode: String
+        ): Pair<Double, Double> {
+            var koli = 0.0
+            for (e in entri) if (e.koli > 0) koli += e.koli
+            return koli to koli * RebagMode.pengali(mode)
+        }
+
+        fun kuantumBaris(mode: String, koli: Double, keluar: Double): Double =
+            if (RebagMode.key(mode) == RebagMode.SPHP && keluar > 0)
+                -keluar * RebagMode.pengali(mode)
+            else koli * RebagMode.pengali(mode)
+
+        fun teksNilaiBaris(
+            mode: String, koli: Double, keluar: Double, total: Double
+        ): String {
+            val kuantum = kuantumBaris(mode, koli, keluar)
+            val ket = if (RebagMode.key(mode) == RebagMode.SPHP && keluar > 0)
+                "Keluar ${rapih(keluar)}" else "Koli ${rapih(koli)}"
+            return "$ket • Kuantum ${rapih(kuantum)} kg • Total ${rapih(total)}"
+        }
+
+        fun totalSebelumnya(rows: JSONArray): Double {
+            if (rows.length() == 0) return 0.0
+            val terakhir = rows.optJSONArray(rows.length() - 1) ?: return 0.0
+            return angka(terakhir.optString(2))
+        }
+
+        fun tambahBarisKalkulator(
+            rows: JSONArray, mode: String, entri: List<TambahKoli>,
+            lokasi: String, tabPemasukan: String,
+            tabKeluar: String = RebagMode.TAB_KELUAR
+        ): JSONArray {
+            val hasil = JSONArray()
+            var saldo = totalSebelumnya(rows)
+            val pengali = RebagMode.pengali(mode)
+            val noAwal = noBerikutnya(
+                rows, mode, tabPemasukan, false, tabKeluar)
+            for (e in entri) {
+                if (e.koli <= 0 || e.tanggal.isBlank()) continue
+                saldo += e.koli
+                val baris = JSONArray()
+                    .put((noAwal + hasil.length()).toString())
+                    .put(e.tanggal.trim())
+                    .put(rapih(saldo))
+                    .put(rapih(saldo * pengali))
+                    .put(rapih(e.koli))
+                    .put(rapih(e.koli * pengali))
+                    .put(lokasi)
+                    .put("0")
+                    .put("")
+                rows.put(baris)
+                hasil.put(baris)
+            }
+            return hasil
+        }
 
         fun rekapPerTanggal(rows: JSONArray, mode: String): List<RekapTanggal> {
             val hasil = LinkedHashMap<String, RekapTanggal>()
@@ -729,6 +807,34 @@ class MainActivity : Activity() {
         ))
         root.addView(form)
 
+        // Kalkulator tanggal
+        val kalkulator = Ui.card(this)
+        kalkulator.addView(Ui.title(this, "KALKULATOR TANGGAL"))
+        kalkulator.addView(Ui.section(this, "Pilih tanggal (ketuk untuk memilih)"))
+        kalkulatorPilihLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        kalkulator.addView(kalkulatorPilihLayout)
+        kalkulatorTotalText = Ui.label(this, "Belum ada tanggal dipilih.")
+        kalkulator.addView(kalkulatorTotalText)
+        kalkulator.addView(Ui.section(this, "Tambah koli per tanggal"))
+        kalkulatorEntriLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        kalkulator.addView(kalkulatorEntriLayout)
+        kalkulatorTotalTambahanText = Ui.label(this, "TOTAL TAMBAHAN: 0 koli • 0 kg")
+        kalkulator.addView(kalkulatorTotalTambahanText)
+        kalkulator.addView(Ui.row(this,
+            Ui.button(this, "+ Tambah Tanggal", false) {
+                kalkulatorEntri.add(TambahKoli(hariIni(), 0.0))
+                renderKalkulatorEntri()
+            },
+            Ui.button(this, "Simpan Koli", true) { simpanKalkulator() }
+        ))
+        kalkulator.addView(Ui.hint(this,
+            "Lokasi tumpukan mengikuti pilihan di Input Harian."))
+        root.addView(kalkulator)
+
         // Kartu pengeluaran — tetap di dalam menu SPHP
         pengeluaranCard = Ui.card(this)
         pengeluaranCard.addView(Ui.title(this, "PENGELUARAN"))
@@ -1067,11 +1173,7 @@ class MainActivity : Activity() {
         simpanBaseline(this, mode, m, k, tabPemasukanAktif())
     }
 
-    private fun totalSebelumnya(): Double {
-        if (rows.length() == 0) return 0.0
-        val terakhir = rows.optJSONArray(rows.length() - 1) ?: return 0.0
-        return angka(terakhir.optString(2))
-    }
+    private fun totalSebelumnya(): Double = totalSebelumnya(rows)
 
     private fun hitung() {
         val koli = angka(koliEdit.text.toString())
@@ -1340,6 +1442,212 @@ class MainActivity : Activity() {
             }
         }
         perbaruiIndikatorAntrean()
+        renderKalkulator()
+    }
+
+    private fun renderKalkulator() {
+        if (!::kalkulatorPilihLayout.isInitialized) return
+        val rekap = rekapPerTanggal(rows, mode)
+        val tanggalAda = rekap.map { it.tanggal }.toSet()
+        kalkulatorDipilih.retainAll(tanggalAda)
+        kalkulatorPilihLayout.removeAllViews()
+        if (rekap.isEmpty()) {
+            kalkulatorPilihLayout.addView(Ui.hint(this, "Belum ada tanggal."))
+        } else {
+            for (r in rekap) {
+                val dipilih = r.tanggal in kalkulatorDipilih
+                val netto = r.masuk - r.keluar
+                var teks = "${r.tanggal} → ${rapih(netto)} koli • ${rapih(r.kuantum)} kg"
+                if (RebagMode.key(mode) == RebagMode.SPHP && r.keluar > 0) {
+                    teks += " (masuk ${rapih(r.masuk)}, keluar ${rapih(r.keluar)})"
+                }
+                if (dipilih) teks = "✓ $teks"
+                kalkulatorPilihLayout.addView(Button(this).apply {
+                    text = teks
+                    isAllCaps = false
+                    textSize = 12f
+                    gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                    setTextColor(if (dipilih) Color.WHITE else Ui.TEXT)
+                    background = Ui.pressable(
+                        if (dipilih) Ui.ACCENT else Ui.SURFACE, 10f,
+                        if (dipilih) null else Ui.LINE
+                    )
+                    minimumHeight = dp(this@MainActivity, 44f)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(this@MainActivity, 4f) }
+                    setOnClickListener {
+                        if (!kalkulatorDipilih.remove(r.tanggal)) kalkulatorDipilih.add(r.tanggal)
+                        renderKalkulator()
+                    }
+                })
+            }
+        }
+        val total = totalTanggalTerpilih(rekap, kalkulatorDipilih)
+        kalkulatorTotalText.text = if (kalkulatorDipilih.isEmpty())
+            "Belum ada tanggal dipilih."
+        else "TOTAL TERPILIH: ${rapih(total.first)} koli • ${rapih(total.second)} kg"
+        renderKalkulatorEntri()
+    }
+
+    private fun renderKalkulatorEntri() {
+        if (!::kalkulatorEntriLayout.isInitialized) return
+        kalkulatorEntriLayout.removeAllViews()
+        val pengali = RebagMode.pengali(mode)
+        for (i in kalkulatorEntri.indices) {
+            val entri = kalkulatorEntri[i]
+            val kotak = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = Ui.rounded(Ui.BG, 10f, Ui.LINE)
+                setPadding(dp(this@MainActivity, 10f), dp(this@MainActivity, 8f),
+                    dp(this@MainActivity, 10f), dp(this@MainActivity, 8f))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(this@MainActivity, 6f) }
+            }
+            val barisAtas = Ui.row(this)
+            val tombolTanggal = Button(this).apply {
+                text = entri.tanggal
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(Ui.ACCENT_DARK)
+                background = Ui.pressable(Ui.ACCENT_LIGHT, 10f, Ui.ACCENT)
+                minimumHeight = dp(this@MainActivity, 44f)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+                setOnClickListener { pilihTanggalKalkulator(i) }
+            }
+            barisAtas.addView(tombolTanggal)
+            barisAtas.addView(Ui.chip(this, "Hapus", true) {
+                if (i in kalkulatorEntri.indices) {
+                    kalkulatorEntri.removeAt(i)
+                    renderKalkulatorEntri()
+                }
+            })
+            kotak.addView(barisAtas)
+
+            val barisBawah = Ui.row(this)
+            val kuantumLabel = TextView(this).apply {
+                text = "Kuantum: ${rapih(entri.koli * pengali)} kg"
+                textSize = 12f
+                setTextColor(Ui.ACCENT_DARK)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { leftMargin = dp(this@MainActivity, 8f) }
+            }
+            val koliInput = Ui.input(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                hint = "0"
+                if (entri.koli > 0) setText(rapih(entri.koli))
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+                addTextChangedListener(object : TextWatcher {
+                    override fun afterTextChanged(s: Editable?) {
+                        if (i !in kalkulatorEntri.indices) return
+                        val nilai = angka(s?.toString())
+                        kalkulatorEntri[i] = kalkulatorEntri[i].copy(koli = nilai)
+                        kuantumLabel.text = "Kuantum: ${rapih(nilai * pengali)} kg"
+                        perbaruiTotalTambahan()
+                    }
+                    override fun beforeTextChanged(
+                        s: CharSequence?, a: Int, b: Int, c: Int
+                    ) {}
+                    override fun onTextChanged(
+                        s: CharSequence?, a: Int, b: Int, c: Int
+                    ) {}
+                })
+            }
+            barisBawah.addView(koliInput)
+            barisBawah.addView(kuantumLabel)
+            kotak.addView(barisBawah)
+            kalkulatorEntriLayout.addView(kotak)
+        }
+        perbaruiTotalTambahan()
+    }
+
+    private fun perbaruiTotalTambahan() {
+        if (!::kalkulatorTotalTambahanText.isInitialized) return
+        val total = totalTambahanKoli(kalkulatorEntri, mode)
+        kalkulatorTotalTambahanText.text =
+            "TOTAL TAMBAHAN: ${rapih(total.first)} koli • ${rapih(total.second)} kg"
+    }
+
+    private fun pilihTanggalKalkulator(index: Int) {
+        if (index !in kalkulatorEntri.indices) return
+        val cal = Calendar.getInstance()
+        try {
+            val p = kalkulatorEntri[index].tanggal.split("-").map { it.toInt() }
+            cal.set(p[2], p[1] - 1, p[0])
+        } catch (_: Exception) {}
+        DatePickerDialog(
+            this, { _, y, m, d ->
+                if (index !in kalkulatorEntri.indices) return@DatePickerDialog
+                val tgl = "%02d-%02d-%04d".format(d, m + 1, y)
+                kalkulatorEntri[index] = kalkulatorEntri[index].copy(tanggal = tgl)
+                renderKalkulatorEntri()
+            },
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    private fun simpanKalkulator() {
+        if (kalkulatorEntri.none { it.koli > 0 }) {
+            statusText.text = "Isi koli lebih dari 0 untuk minimal satu tanggal."
+            return
+        }
+        if (modeStandalone()) {
+            simpanKalkulatorLanjut()
+            return
+        }
+        post("cekbaru", JSONArray()) { resp, _ ->
+            if (!resp.optBoolean("ok")) {
+                simpanKalkulatorLanjut()
+                return@post
+            }
+            val (lokalMasuk, lokalKeluar) = hitungJumlahPerTab(
+                rows, mode, tabKeluarAktif())
+            if (adaKonflik(lokalMasuk, lokalKeluar,
+                    resp.optInt("masuk"), resp.optInt("keluar"))
+            ) {
+                AlertDialog.Builder(this)
+                    .setTitle("Data sheet berubah")
+                    .setMessage("Ada baris baru dari perangkat lain. Tarik data dulu supaya tidak tertimpa?")
+                    .setPositiveButton("Tarik Data") { _, _ -> tarik() }
+                    .setNegativeButton("Tetap kirim") { _, _ -> simpanKalkulatorLanjut() }
+                    .show()
+            } else {
+                simpanKalkulatorLanjut()
+            }
+        }
+    }
+
+    private fun simpanKalkulatorLanjut() {
+        val baru = tambahBarisKalkulator(
+            rows, mode, kalkulatorEntri.toList(),
+            lokasiSpinner.selectedItem.toString(),
+            tabPemasukanAktif(), tabKeluarAktif()
+        )
+        if (baru.length() == 0) {
+            statusText.text = "Isi koli lebih dari 0 untuk minimal satu tanggal."
+            return
+        }
+        kalkulatorEntri.clear()
+        prefs.edit().putString(rowsKeyAktif(), rows.toString()).apply()
+        refresh()
+        hitung()
+        perbaruiBaseline()
+        statusText.text = "Menyimpan ${baru.length()} baris kalkulator..."
+        post("tambah", baru) { resp, _ ->
+            statusText.text = if (resp.optBoolean("ok"))
+                "Terkirim ${resp.optInt("count")} baris ke sheet."
+            else pesanGagal(resp.optString("error"))
+        }
     }
 
     private fun barisView(mentah: JSONArray, index: Int): LinearLayout {
@@ -1362,10 +1670,8 @@ class MainActivity : Activity() {
             keluar = -masuk
             masuk = 0.0
         }
-        val keteranganNilai = if (mode == RebagMode.SPHP && keluar > 0)
-            "Keluar ${rapih(keluar)}" else "Koli ${rapih(masuk)}"
         info.addView(TextView(this).apply {
-            text = "$keteranganNilai • Total ${rapih(angka(b.optString(2)))}"
+            text = teksNilaiBaris(mode, masuk, keluar, angka(b.optString(2)))
             textSize = 14f
             setTextColor(Ui.ACCENT_DARK)
             setTypeface(null, android.graphics.Typeface.BOLD)

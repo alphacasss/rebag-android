@@ -11,7 +11,7 @@ import java.io.ByteArrayOutputStream
 object LaporanRekap {
 
     fun barisLaporan(
-        rekap: List<MainActivity.Companion.RekapTanggal>, mode: String
+        rekap: List<MainActivity.RekapTanggal>, mode: String
     ): List<String> {
         val sphp = RebagMode.key(mode) == RebagMode.SPHP
         val hasil = ArrayList<String>()
@@ -35,7 +35,7 @@ object LaporanRekap {
         return hasil
     }
 
-    fun buatPng(rekap: List<MainActivity.Companion.RekapTanggal>, mode: String): ByteArray {
+    fun buatPng(rekap: List<MainActivity.RekapTanggal>, mode: String): ByteArray {
         val baris = barisLaporan(rekap, mode)
         val lebar = 1000
         val tinggi = 90 + baris.size * 46

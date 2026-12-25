@@ -117,6 +117,27 @@ class ScriptContractTest {
     }
 
     @Test
+    fun barisHarianMenampilkanKuantum() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue("barisView belum memakai teksNilaiBaris",
+            m.contains("teksNilaiBaris(mode, masuk, keluar, angka(b.optString(2)))"))
+    }
+
+    @Test
+    fun kartuKalkulatorTanggalAda() {
+        val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
+        assertTrue(m.contains("Ui.title(this, \"KALKULATOR TANGGAL\")"))
+        assertTrue(m.contains("\"Pilih tanggal (ketuk untuk memilih)\""))
+        assertTrue(m.contains("\"Tambah koli per tanggal\""))
+        assertTrue(m.contains("\"Simpan Koli\""))
+        assertTrue(m.contains("private fun renderKalkulator()"))
+        assertTrue(m.contains("private fun simpanKalkulatorLanjut()"))
+        assertTrue(m.contains("tambahBarisKalkulator("))
+        assertTrue(m.contains("totalTanggalTerpilih("))
+        assertTrue(m.contains("totalTambahanKoli("))
+    }
+
+    @Test
     fun pindahSheetMemuatUlangDataSecaraEksplisit() {
         val m = File(root, "app/src/main/java/id/cctv/rebag/MainActivity.kt").readText()
         val s = File(root, "app/src/main/java/id/cctv/rebag/SettingsActivity.kt").readText()
